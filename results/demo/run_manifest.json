@@ -1,0 +1,113 @@
+{
+  "config": {
+    "n_skus": 100,
+    "n_dcs": 3,
+    "seed": 42,
+    "weeks": 12,
+    "time_limit": 8,
+    "mip_gap": 0.01
+  },
+  "versions": {
+    "python": "3.12.16",
+    "pyomo": "6.11.0",
+    "highspy": "1.16.1"
+  },
+  "rows": 300,
+  "metrics": [
+    {
+      "method": "manual",
+      "demand": 13551.0,
+      "picked": 8627.0,
+      "unmet": 4924.0,
+      "fill_rate": 0.6366319828794923,
+      "picking_cost": 9552.427,
+      "shortage_cost": 59401.22,
+      "objective": 68953.647,
+      "placed": 8804.0,
+      "leftover": 177.0
+    },
+    {
+      "method": "abc",
+      "demand": 13551.0,
+      "picked": 13015.0,
+      "unmet": 536.0,
+      "fill_rate": 0.9604457235628366,
+      "picking_cost": 12211.704,
+      "shortage_cost": 6623.31,
+      "objective": 18835.014,
+      "placed": 13540.0,
+      "leftover": 525.0
+    },
+    {
+      "method": "greedy",
+      "demand": 13551.0,
+      "picked": 13015.0,
+      "unmet": 536.0,
+      "fill_rate": 0.9604457235628366,
+      "picking_cost": 11261.223,
+      "shortage_cost": 6623.31,
+      "objective": 17884.533,
+      "placed": 13540.0,
+      "leftover": 525.0
+    },
+    {
+      "method": "optimized",
+      "demand": 13551.0,
+      "picked": 13014.999999999984,
+      "unmet": 536.0,
+      "fill_rate": 0.9604457235628355,
+      "picking_cost": 10821.585999999988,
+      "shortage_cost": 6623.31,
+      "objective": 17444.89599999999,
+      "placed": 13540.0,
+      "leftover": 525.0000000000163
+    }
+  ],
+  "solver_diagnostics": [
+    {
+      "dc": "DC01",
+      "termination": "optimal",
+      "source": "milp",
+      "incumbent_objective": 5213.86,
+      "chosen_objective": 5213.86,
+      "best_bound": 5213.6957123513,
+      "relative_gap": 3.15098e-05,
+      "build_seconds": 0.012352032,
+      "solve_seconds": 0.216826338,
+      "variables": 568,
+      "constraints": 758,
+      "eligible_arcs": 156,
+      "error": null
+    },
+    {
+      "dc": "DC02",
+      "termination": "optimal",
+      "source": "milp",
+      "incumbent_objective": 7015.764,
+      "chosen_objective": 7015.764,
+      "best_bound": 7014.3524531222,
+      "relative_gap": 0.0002011965,
+      "build_seconds": 0.013300652,
+      "solve_seconds": 0.20647115,
+      "variables": 592,
+      "constraints": 792,
+      "eligible_arcs": 164,
+      "error": null
+    },
+    {
+      "dc": "DC03",
+      "termination": "optimal",
+      "source": "milp",
+      "incumbent_objective": 5215.272,
+      "chosen_objective": 5215.272,
+      "best_bound": 5214.0223968898,
+      "relative_gap": 0.0002396046,
+      "build_seconds": 0.054265286,
+      "solve_seconds": 0.25823486,
+      "variables": 595,
+      "constraints": 795,
+      "eligible_arcs": 165,
+      "error": null
+    }
+  ]
+}
