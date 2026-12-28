@@ -1,1 +1,8 @@
-{"n_skus": 20, "n_dcs": 1, "seed": 42, "weeks": 12, "time_limit": 5, "mip_gap": 0.0}
+{
+    "n_skus": 20,
+    "n_dcs": 1,
+    "seed": 42,
+    "weeks": 12,
+    "time_limit": 5,
+    "mip_gap": 0.0
+}
