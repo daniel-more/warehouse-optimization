@@ -21,7 +21,18 @@ def allocate(skus, caps, method="greedy"):
             carton size, eligibility, processing times, and ABC class.
         caps: Available volume and minute capacity by DC and area.
         method: Baseline policy to use: ``"greedy"``, ``"abc"``, or
-            ``"manual"``.
+            ``"manual"``
+        
+        Greedy: Sorts SKUs by estimated priority (priority) and considers 
+        both auto and manual. For each SKU, it chooses the area with the 
+        highest unmet-demand benefit, then quantity.
+
+        ABC: Sorts SKUs in ABC order: A, B, then C. 
+        It routes A-class SKUs toward auto when possible and B/C-class SKUs 
+        toward manual when possible.
+
+        Manual: Sorts SKUs in ABC order like ABC, but excludes auto completely. 
+        Every allocation goes to the manual area..
 
     Returns:
         A validated pandas DataFrame with one row per SKU containing its
