@@ -11,6 +11,9 @@ from .metrics import evaluate,utilization
 
 def run(config,output):
     mode=config.get("mode","independent")
+    if mode=="dynamic":
+        from .dynamic_pipeline import run_dynamic
+        return run_dynamic(config,output)
     if mode=="network":
         from .network_pipeline import run_network
         return run_network(config,output)
