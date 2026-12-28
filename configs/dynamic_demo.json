@@ -1,6 +1,6 @@
 {
     "mode": "dynamic",
-    "n_skus": 30,
+    "n_skus": 3000,
     "n_dcs": 3,
     "n_regions": 5,
     "weeks": 12,
