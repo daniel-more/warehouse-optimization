@@ -1,0 +1,17 @@
+{
+    "mode": "dynamic",
+    "n_skus": 6,
+    "n_dcs": 2,
+    "n_regions": 2,
+    "weeks": 4,
+    "seed": 42,
+    "horizons": [
+        1,
+        4
+    ],
+    "time_limit": 2,
+    "mip_gap": 0.02,
+    "exclusive": true,
+    "zone_holding": 0.06,
+    "upstream_holding": 0.02
+}
