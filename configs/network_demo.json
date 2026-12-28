@@ -1,1 +1,11 @@
-{"mode":"network","n_skus":60,"n_dcs":3,"n_regions":5,"seed":42,"weeks":12,"exclusive":true,"time_limit":10,"mip_gap":0.01}
+{
+    "mode": "network",
+    "n_skus": 60,
+    "n_dcs": 3,
+    "n_regions": 5,
+    "seed": 42,
+    "weeks": 12,
+    "exclusive": true,
+    "time_limit": 10,
+    "mip_gap": 0.01
+}
