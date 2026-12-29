@@ -1,6 +1,6 @@
 {
     "mode": "dynamic",
-    "n_skus": 3000,
+    "n_skus": 30,
     "n_dcs": 3,
     "n_regions": 5,
     "weeks": 12,
@@ -9,7 +9,7 @@
         1,
         4
     ],
-    "time_limit": 10,
+    "time_limit": 120,
     "mip_gap": 0.03,
     "exclusive": true,
     "zone_holding": 0.06,

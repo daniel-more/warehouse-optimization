@@ -20,3 +20,5 @@ dist/
 !results/network_small/
 !results/network_small/**
 .venv
+*.sqlite3
+*.db
