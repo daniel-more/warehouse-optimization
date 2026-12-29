@@ -4,7 +4,24 @@ A multi-period optimization framework for inventory placement and regional deman
 
 The framework uses **Python, Pyomo and HiGHS**, with a rolling-horizon planning approach that updates decisions as forecasts and inventory positions evolve. All data, costs, infrastructure and results are synthetic and illustrative.
 
-**Current release:** V0.3.0 — stateful rolling-horizon optimization. This is a tested local decision-support prototype, not a deployed production application.
+**Current release:** V0.4.0 — containerized asynchronous optimization service. The optimization engine remains V0.3. This is a single-host decision-support prototype.
+
+## Run the API and worker
+
+```bash
+cp .env.example .env
+docker compose up --build -d
+```
+
+Open [Swagger UI](http://127.0.0.1:8000/docs), submit a scenario using POST /api/v1/jobs,
+and poll the job ID until completion. Results, diagnostics and CSV downloads
+are available through the API. The worker runs one isolated job at a time
+and persists history in SQLite and a shared volume.
+
+For local Python execution, authentication, cancellation, resource controls,
+and deployment instructions, see [deployment guide](docs/DEPLOYMENT.md).
+The API binds to loopback by default; do not expose it publicly without
+HTTPS and controlled access. The previous CLI and notebooks remain available.
 
 ## Overview
 
@@ -43,7 +60,7 @@ Python 3.10+ is required. From the repository root:
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[app,dev]"
 python -m pytest -q
 ```
 
@@ -64,7 +81,7 @@ Open the notebooks:
 python -m jupyter lab
 ```
 
-For a lightweight installation without the notebook stack, install only `python -m pip install -e ".[dev]"`. The `warehouse-optimize` CLI alias accepts the same arguments.
+For a lightweight installation without the notebook stack, install only `python -m pip install -e ".[app,dev]"`. The `warehouse-optimize` CLI alias accepts the same arguments.
 
 ## Reference dynamic experiment
 
@@ -121,7 +138,11 @@ src/warehouse_optimizer/
     dynamic_pipeline.py   Batch I/O and run manifest
     network.py            Single-period network formulation
     optimization.py       Independent DC formulation
-tests/                    Feasibility, accounting and integration tests
+src/warehouse_app/        REST API, durable queue, result service and worker
+tests/                    Feasibility, accounting and application tests
+Dockerfile                Shared application image
+docker-compose.yml        Local API + worker deployment
+scripts/smoke_api.py      End-to-end API smoke test
 ```
 
 ## Data and output contracts
@@ -153,7 +174,7 @@ Planned extensions:
 - Analyze sensitivity to service penalties, capacity and forecast errors across multiple scenarios.
 - Add inventory relocation, transfer lead times and rehandling costs.
 - Evaluate uncertainty and service-level constraints.
-- Add production-oriented data contracts, orchestration, API, containerization and monitoring.
-- Add a decision-support interface and deployment documentation.
+- Extend the API and containerized single-host service with monitoring and production-oriented data contracts.
+- Add a decision-support interface, cloud deployment and optional Kubernetes manifests.
 
 No real enterprise data or company-specific operating assumptions are required to reproduce the examples.

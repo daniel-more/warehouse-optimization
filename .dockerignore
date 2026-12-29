@@ -1,0 +1,14 @@
+.git
+.venv
+.env
+__pycache__
+**/__pycache__
+.pytest_cache
+**/.ipynb_checkpoints
+app_data
+results
+notebooks
+tests
+docs
+*.zip
+*.egg-info

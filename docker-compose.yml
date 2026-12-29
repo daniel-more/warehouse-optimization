@@ -1,0 +1,44 @@
+name: warehouse-optimizer
+x-app: &app
+  build: .
+  image: warehouse-optimizer:0.4
+  restart: unless-stopped
+  init: true
+  environment:
+    WAREHOUSE_DATA_DIR: /app/storage
+    WAREHOUSE_API_KEY: ${WAREHOUSE_API_KEY:-}
+    WAREHOUSE_MAX_ACTIVE: ${WAREHOUSE_MAX_ACTIVE:-8}
+    WAREHOUSE_MAX_HISTORY: ${WAREHOUSE_MAX_HISTORY:-200}
+    WAREHOUSE_JOB_TIMEOUT: ${WAREHOUSE_JOB_TIMEOUT:-1800}
+    WAREHOUSE_POLL_SECONDS: "0.5"
+  volumes:
+    - warehouse-data:/app/storage
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+services:
+  api:
+    <<: *app
+    ports:
+      - "127.0.0.1:${WAREHOUSE_PORT:-8000}:8000"
+    mem_limit: 512m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+  worker:
+    <<: *app
+    command: ["python","-m","warehouse_app.worker"]
+    mem_limit: 4g
+    cpus: 1.0
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD","python","-m","warehouse_app.worker","--health"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+volumes:
+  warehouse-data:
