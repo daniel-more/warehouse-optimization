@@ -1,10 +1,12 @@
-# V0.5 — Containerized optimization service and dashboard
+# V0.6 — Containerized optimization service and dashboard
 
 The V0.4 API wraps the existing V0.3 engine with FastAPI, SQLite and a separate
 single-host worker. The optimization formulas, input generators, CLI and
 reference results remain unchanged. The application can run without cloud
 services. Docker Compose is the first deployment target; Kubernetes is a
 future deployment option, not a requirement.
+
+For the optional isolated public demo, see [Public HTTPS deployment](PUBLIC_DEPLOYMENT.md). Do not reverse-proxy the private dashboard or API.
 
 ## Start with Docker Compose
 

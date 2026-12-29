@@ -27,7 +27,10 @@ class Client:
     def __init__(self, base=None, key=None):
         self.base = (base or os.getenv("WAREHOUSE_API_URL",
                                        "http://127.0.0.1:8000")).rstrip("/")
-        self.key = os.getenv("WAREHOUSE_API_KEY", "") if key is None else key
+        self.public = os.getenv("WAREHOUSE_DASHBOARD_MODE",
+                                "private").lower() == "public"
+        self.key = "" if self.public else (
+            os.getenv("WAREHOUSE_API_KEY", "") if key is None else key)
 
     def request(self,
                 path,
@@ -35,6 +38,13 @@ class Client:
                 payload=None,
                 protected=False,
                 raw=False):
+        if self.public:
+            # Allow only the GET catalog endpoints used by the public UI.
+            if protected or method.upper() != "GET" or not (
+                    path == "/api/v1/scenarios" or path == "/api/v1/references"
+                    or path.startswith("/api/v1/references/")):
+                raise APIError(
+                    "Public demo supports read-only reference data only.")
         headers = {"X-API-Key": self.key} if protected and self.key else {}
         try:
             response = requests.request(method,

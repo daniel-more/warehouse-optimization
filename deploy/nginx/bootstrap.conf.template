@@ -1,0 +1,11 @@
+# Managed by warehouse-optimization setup_https.sh
+server {
+    listen 80;
+    server_name __DOMAIN__;
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/warehouse-acme;
+        try_files $uri =404;
+    }
+    # Do not serve the demo over unencrypted HTTP before certificate issuance.
+    location / { return 404; }
+}
