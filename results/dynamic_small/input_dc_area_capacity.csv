@@ -1,0 +1,5 @@
+dc,area,volume_capacity,minute_capacity
+DC01,manual,386.05,123.908
+DC01,auto,259.287,33.816
+DC02,manual,400.022,130.099
+DC02,auto,268.672,41.477
