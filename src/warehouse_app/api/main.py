@@ -1,4 +1,5 @@
 """HTTP layer only. The solver runs exclusively in a separate process."""
+import json
 import secrets
 from contextlib import asynccontextmanager
 from typing import Annotated
@@ -56,7 +57,7 @@ def create_app(settings=None):
 
     app = FastAPI(
         title="Warehouse Optimization API",
-        version="0.4.0",
+        version="0.5.0",
         lifespan=lifespan,
         description=
         "Synthetic network decision support with asynchronous, bounded optimization jobs."
@@ -92,7 +93,7 @@ def create_app(settings=None):
                 db.execute("SELECT 1 FROM jobs LIMIT 1").fetchone()
         except Exception:
             raise HTTPException(503, "Database unavailable")
-        return {"status": "ok", "version": "0.4.0"}
+        return {"status": "ok", "version": "0.5.0"}
 
     @app.get("/api/v1/scenarios")
     def scenarios():
@@ -167,6 +168,46 @@ def create_app(settings=None):
             path = allowed_file(completed(id), filename)
         except FileNotFoundError:
             raise HTTPException(404, "Output file not found")
+        return FileResponse(path, filename=filename)
+
+    # Public, immutable synthetic reference artifacts only. Never maps to live jobs.
+    references = {
+        "dynamic_demo": "12-week network benchmark",
+        "dynamic_small": "4-week small benchmark"
+    }
+
+    def reference_directory(id):
+        if id not in references:
+            raise HTTPException(404, "Reference scenario not found")
+        directory = settings.reference_dir / id
+        if not directory.is_dir() or directory.is_symlink():
+            raise HTTPException(404, "Reference data unavailable")
+        return directory
+
+    @app.get("/api/v1/references")
+    def reference_list():
+        items = []
+        for id, name in references.items():
+            try:
+                directory = reference_directory(id)
+                manifest = json.loads(
+                    allowed_file(directory, "run_manifest.json").read_text())
+                items.append({
+                    "id": id,
+                    "name": name,
+                    "config": manifest["config"],
+                    "files": available_files(directory)
+                })
+            except (HTTPException, FileNotFoundError, ValueError, KeyError):
+                continue
+        return items
+
+    @app.get("/api/v1/references/{id}/files/{filename}")
+    def reference_download(id: str, filename: str):
+        try:
+            path = allowed_file(reference_directory(id), filename)
+        except FileNotFoundError:
+            raise HTTPException(404, "Reference file not found")
         return FileResponse(path, filename=filename)
 
     return app

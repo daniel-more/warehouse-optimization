@@ -4,18 +4,16 @@ A multi-period optimization framework for inventory placement and regional deman
 
 The framework uses **Python, Pyomo and HiGHS**, with a rolling-horizon planning approach that updates decisions as forecasts and inventory positions evolve. All data, costs, infrastructure and results are synthetic and illustrative.
 
-**Current release:** V0.4.0 — containerized asynchronous optimization service. The optimization engine remains V0.3. This is a single-host decision-support prototype.
+**Current release:** V0.5.0 — interactive decision-support dashboard, asynchronous API and worker. The optimization engine remains V0.3. This is a single-host decision-support prototype.
 
-## Run the API and worker
+## Run the dashboard, API and worker
 
 ```bash
 cp .env.example .env
 docker compose up --build -d
 ```
 
-Open [Swagger UI](http://127.0.0.1:8000/docs), submit a scenario using POST /api/v1/jobs,
-and poll the job ID until completion. Results, diagnostics and CSV downloads
-are available through the API. The worker runs one isolated job at a time
+Open [the dashboard](http://127.0.0.1:8501) to explore synthetic reference benchmarks, inventory allocation, fulfillment and solver performance. The public demo is read-only. Configure both an API key and a dashboard password (at least 12 characters) in the local .env file to enable live operator workflows. [Swagger UI](http://127.0.0.1:8000/docs) remains available for direct API access. The worker runs one isolated job at a time
 and persists history in SQLite and a shared volume.
 
 For local Python execution, authentication, cancellation, resource controls,
@@ -60,7 +58,7 @@ Python 3.10+ is required. From the repository root:
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m pip install -e ".[app,dev]"
+python -m pip install -e ".[app,dashboard,dev]"
 python -m pytest -q
 ```
 
@@ -81,7 +79,7 @@ Open the notebooks:
 python -m jupyter lab
 ```
 
-For a lightweight installation without the notebook stack, install only `python -m pip install -e ".[app,dev]"`. The `warehouse-optimize` CLI alias accepts the same arguments.
+For a lightweight installation without the notebook stack, install only `python -m pip install -e ".[app,dashboard,dev]"`. The `warehouse-optimize` CLI alias accepts the same arguments.
 
 ## Reference dynamic experiment
 
@@ -95,7 +93,7 @@ For a lightweight installation without the notebook stack, install only `python 
 
 The one-week policy reduces modeled objective cost by 22.7% relative to greedy; the four-week policy reduces it by 8.0%. The four-week policy has lower direct cost but worse service than the one-week policy. Its mean recorded planning optimality gap was 20.4% versus 1.8% for the one-week policy. This illustrates the importance of measuring both solution quality and realized operational outcomes. These results are illustrative, not estimates of actual business savings.
 
-See [the technical evaluation](docs/TECHNICAL_EVALUATION.md) for solver diagnostics and interpretation, and [model evolution](docs/MODEL_EVOLUTION.md) for the earlier reference benchmarks.
+See [dashboard guide](docs/DASHBOARD.md) for navigation and operator workflows. See [the technical evaluation](docs/TECHNICAL_EVALUATION.md) for solver diagnostics and interpretation, and [model evolution](docs/MODEL_EVOLUTION.md) for the earlier reference benchmarks.
 
 ## Mathematical model
 
@@ -140,7 +138,9 @@ src/warehouse_optimizer/
     optimization.py       Independent DC formulation
 src/warehouse_app/        REST API, durable queue, result service and worker
 tests/                    Feasibility, accounting and application tests
-Dockerfile                Shared application image
+src/warehouse_dashboard/  Streamlit dashboard and REST client
+Dockerfile                API and optimization worker image
+Dockerfile.dashboard      Lightweight dashboard image
 docker-compose.yml        Local API + worker deployment
 scripts/smoke_api.py      End-to-end API smoke test
 ```
@@ -175,6 +175,6 @@ Planned extensions:
 - Add inventory relocation, transfer lead times and rehandling costs.
 - Evaluate uncertainty and service-level constraints.
 - Extend the API and containerized single-host service with monitoring and production-oriented data contracts.
-- Add a decision-support interface, cloud deployment and optional Kubernetes manifests.
+- Secure the deployed dashboard with HTTPS and reverse-proxy protections; add optional Kubernetes manifests.
 
 No real enterprise data or company-specific operating assumptions are required to reproduce the examples.

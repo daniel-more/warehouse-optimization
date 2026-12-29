@@ -6,7 +6,11 @@ __pycache__
 .pytest_cache
 **/.ipynb_checkpoints
 app_data
-results
+results/*
+!results/dynamic_demo/
+!results/dynamic_demo/**
+!results/dynamic_small/
+!results/dynamic_small/**
 notebooks
 tests
 docs
