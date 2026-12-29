@@ -1,6 +1,6 @@
-# V0.4 — Containerized optimization service
+# V0.5 — Containerized optimization service and dashboard
 
-V0.4 wraps the existing V0.3 engine with FastAPI, SQLite and a separate
+The V0.4 API wraps the existing V0.3 engine with FastAPI, SQLite and a separate
 single-host worker. The optimization formulas, input generators, CLI and
 reference results remain unchanged. The application can run without cloud
 services. Docker Compose is the first deployment target; Kubernetes is a
@@ -17,7 +17,7 @@ docker compose ps
 docker compose logs -f worker
 ```
 
-Open http://127.0.0.1:8000/docs (Swagger) and http://127.0.0.1:8000/health.
+Open http://127.0.0.1:8501 (dashboard), http://127.0.0.1:8000/docs (Swagger) and http://127.0.0.1:8000/health. See [dashboard guide](DASHBOARD.md) for V0.5 workflows and configuration.
 The published port binds to loopback only, intentionally. To stop:
 
 ```bash
@@ -27,7 +27,7 @@ docker compose down
 The named volume `warehouse-data` persists SQLite and job files. Do not use
 `docker compose down -v` unless you intend to delete the entire history.
 This architecture assumes a local shared filesystem and a single host.
-Both containers run as UID 10001; an alternative bind mount must be
+All containers run as UID 10001; an alternative bind mount must be
 writable by that UID. CPU and memory budgets are initial limits, not
 measured sizing guarantees.
 
@@ -36,7 +36,7 @@ measured sizing guarantees.
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -e ".[app,dev]"
+python -m pip install -e ".[app,dashboard,dev]"
 python -m pytest -q
 ```
 

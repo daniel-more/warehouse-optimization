@@ -8,6 +8,8 @@ from pathlib import Path
 class Settings:
     data_dir: Path = field(default_factory=lambda: Path(
         os.getenv("WAREHOUSE_DATA_DIR", "app_data")))
+    reference_dir: Path = field(default_factory=lambda: Path(
+        os.getenv("WAREHOUSE_REFERENCE_DIR", "results")))
     api_key: str = field(
         default_factory=lambda: os.getenv("WAREHOUSE_API_KEY", ""))
     max_active: int = field(
@@ -21,6 +23,8 @@ class Settings:
 
     def __post_init__(self):
         object.__setattr__(self, "data_dir", Path(self.data_dir).resolve())
+        object.__setattr__(self, "reference_dir",
+                           Path(self.reference_dir).resolve())
         if not 1 <= self.max_active <= self.max_history or self.job_timeout <= 0 or self.poll_seconds <= 0:
             raise ValueError("Invalid queue or timeout settings")
 
