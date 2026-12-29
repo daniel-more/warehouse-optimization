@@ -1,7 +1,7 @@
 name: warehouse-optimizer
 x-app: &app
   build: .
-  image: warehouse-optimizer:0.5
+  image: warehouse-optimizer:0.6
   restart: unless-stopped
   init: true
   environment:
@@ -44,7 +44,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.dashboard
-    image: warehouse-dashboard:0.5
+    image: warehouse-dashboard:0.6
     restart: unless-stopped
     init: true
     depends_on:

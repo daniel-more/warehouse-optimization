@@ -4,7 +4,7 @@ A multi-period optimization framework for inventory placement and regional deman
 
 The framework uses **Python, Pyomo and HiGHS**, with a rolling-horizon planning approach that updates decisions as forecasts and inventory positions evolve. All data, costs, infrastructure and results are synthetic and illustrative.
 
-**Current release:** V0.5.0 — interactive decision-support dashboard, asynchronous API and worker. The optimization engine remains V0.3. This is a single-host decision-support prototype.
+**Current release:** V0.6.0 — isolated public demo with HTTPS deployment, private operator dashboard, asynchronous API and worker. The optimization engine remains V0.3. This is a single-host decision-support prototype.
 
 ## Run the dashboard, API and worker
 
@@ -13,13 +13,28 @@ cp .env.example .env
 docker compose up --build -d
 ```
 
-Open [the dashboard](http://127.0.0.1:8501) to explore synthetic reference benchmarks, inventory allocation, fulfillment and solver performance. The public demo is read-only. Configure both an API key and a dashboard password (at least 12 characters) in the local .env file to enable live operator workflows. [Swagger UI](http://127.0.0.1:8000/docs) remains available for direct API access. The worker runs one isolated job at a time
+Open [the dashboard](http://127.0.0.1:8501) to explore synthetic reference benchmarks, inventory allocation, fulfillment and solver performance. The local dashboard defaults to read-only until operator credentials are configured. Configure both an API key and a dashboard password (at least 12 characters) in the local .env file to enable live operator workflows. [Swagger UI](http://127.0.0.1:8000/docs) remains available for direct API access. The worker runs one isolated job at a time
 and persists history in SQLite and a shared volume.
 
 For local Python execution, authentication, cancellation, resource controls,
 and deployment instructions, see [deployment guide](docs/DEPLOYMENT.md).
-The API binds to loopback by default; do not expose it publicly without
-HTTPS and controlled access. The previous CLI and notebooks remain available.
+The API binds to loopback; keep it private. The previous CLI and notebooks remain available.
+
+## Optional public portfolio deployment
+
+V0.6 adds a separate reference-only API and read-only dashboard, on an isolated
+Docker bridge without a job volume or credentials. The private stack remains
+unchanged and available via SSH tunnel. To start both stacks locally:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.public.yml up -d --build
+```
+
+The public instance is at http://127.0.0.1:8502; the private operator dashboard
+is still at http://127.0.0.1:8501. Follow
+[public HTTPS deployment](docs/PUBLIC_DEPLOYMENT.md) for DNS, firewall,
+Nginx/Certbot, isolation checks, and rollback. The release contains no
+company-specific data or live credentials.
 
 ## Overview
 
@@ -141,7 +156,12 @@ tests/                    Feasibility, accounting and application tests
 src/warehouse_dashboard/  Streamlit dashboard and REST client
 Dockerfile                API and optimization worker image
 Dockerfile.dashboard      Lightweight dashboard image
-docker-compose.yml        Local API + worker deployment
+docker-compose.yml        Private API + worker + dashboard deployment
+docker-compose.public.yml Isolated public demo overlay
+Dockerfile.public         Reference-only API image
+deploy/nginx/             ACME bootstrap and HTTPS proxy templates
+scripts/setup_https.sh    Host HTTPS configuration
+scripts/check_public.sh   External smoke checks
 scripts/smoke_api.py      End-to-end API smoke test
 ```
 
@@ -175,6 +195,6 @@ Planned extensions:
 - Add inventory relocation, transfer lead times and rehandling costs.
 - Evaluate uncertainty and service-level constraints.
 - Extend the API and containerized single-host service with monitoring and production-oriented data contracts.
-- Secure the deployed dashboard with HTTPS and reverse-proxy protections; add optional Kubernetes manifests.
+- Evaluate optional Kubernetes manifests, external observability, and production security controls as requirements grow.
 
 No real enterprise data or company-specific operating assumptions are required to reproduce the examples.

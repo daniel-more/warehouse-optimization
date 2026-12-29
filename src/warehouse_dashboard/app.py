@@ -33,7 +33,7 @@ h2,h3 {letter-spacing:-.025em;}
             unsafe_allow_html=True)
 client = Client()
 password = os.getenv("WAREHOUSE_DASHBOARD_PASSWORD", "")
-enabled = operator_enabled(password, client.key)
+enabled = not client.public and operator_enabled(password, client.key)
 if not enabled: st.session_state["operator"] = False
 operator = bool(st.session_state.get("operator", False)) and enabled
 
@@ -41,7 +41,9 @@ operator = bool(st.session_state.get("operator", False)) and enabled
 def login():
     global operator
     with st.sidebar:
-        if operator:
+        if client.public:
+            st.caption("Public demo · synthetic benchmarks only")
+        elif operator:
             st.success("Operator access")
             if st.button("Sign out", width="stretch"):
                 # Clear private experiment downloads, selection and status on logout.
@@ -165,7 +167,11 @@ def scenario():
     st.caption(
         f"Up to {int(n_skus*n_dcs*n_regions*2*horizon):,} pre-pruning fulfillment variables per planning window. One solver thread; actual runtime varies."
     )
-    if not operator:
+    if client.public:
+        st.info(
+            "Public demonstration: preview and download scenario configuration. Live optimization is not available here."
+        )
+    elif not operator:
         st.info(
             "Read-only demonstration: configure or copy a scenario, but only an authenticated operator can submit it."
         )
@@ -281,12 +287,14 @@ def history():
 
 with st.sidebar:
     st.markdown("## Inventory Network\nOptimizer")
-    st.caption("V0.5 · Decision support")
-    page = st.radio("Navigate", [
-        "Executive summary", "Scenario configuration", "Network allocation",
-        "Inventory dynamics", "Solver diagnostics", "Experiment history"
-    ],
-                    label_visibility="collapsed")
+    st.caption("V0.6 · Decision support")
+    page = st.radio(
+        "Navigate",
+        [
+            "Executive summary", "Scenario configuration",
+            "Network allocation", "Inventory dynamics", "Solver diagnostics"
+        ] + ([] if client.public else ["Experiment history"]),
+        label_visibility="collapsed")
     st.divider()
 login()
 st.title("Inventory Network Optimizer")
