@@ -1,0 +1,115 @@
+{
+  "config": {
+    "mode": "dynamic",
+    "n_skus": 6,
+    "n_dcs": 2,
+    "n_regions": 2,
+    "weeks": 4,
+    "seed": 42,
+    "horizons": [
+      1,
+      4
+    ],
+    "time_limit": 2,
+    "mip_gap": 0.02,
+    "exclusive": true,
+    "zone_holding": 0.06,
+    "upstream_holding": 0.02
+  },
+  "versions": {
+    "python": "3.12.16",
+    "pyomo": "6.11.0",
+    "highspy": "1.16.1"
+  },
+  "comparison": [
+    {
+      "method": "greedy",
+      "objective": 9825.4817155963,
+      "direct_cost": 3562.1917155963,
+      "inbound_cost": 794.736,
+      "picking_cost": 1901.337,
+      "outbound_cost": 759.9779816514,
+      "holding_cost": 106.140733945,
+      "shortage_cost": 6263.29,
+      "demand": 2495.0,
+      "fulfilled": 2033.0,
+      "unmet": 462.0,
+      "placed": 1912,
+      "fill_rate": 0.8148296593,
+      "upstream_end": 1008.0,
+      "zone_end": 49.0
+    },
+    {
+      "method": "myopic",
+      "objective": 7107.2559678899,
+      "direct_cost": 4266.0559678899,
+      "inbound_cost": 866.252,
+      "picking_cost": 2149.295,
+      "outbound_cost": 1160.0,
+      "holding_cost": 90.5089678899,
+      "shortage_cost": 2841.2,
+      "demand": 2495.0,
+      "fulfilled": 2290.0,
+      "unmet": 205.0,
+      "placed": 2148,
+      "fill_rate": 0.9178356713,
+      "upstream_end": 772.0,
+      "zone_end": 28.0
+    },
+    {
+      "method": "rolling_4",
+      "objective": 7084.5440366065,
+      "direct_cost": 4216.2140366065,
+      "inbound_cost": 873.43,
+      "picking_cost": 2173.06,
+      "outbound_cost": 1078.1582488251,
+      "holding_cost": 91.5657877814,
+      "shortage_cost": 2868.33,
+      "demand": 2495.0,
+      "fulfilled": 2287.0,
+      "unmet": 208.0,
+      "placed": 2152,
+      "fill_rate": 0.9166332665,
+      "upstream_end": 768.0,
+      "zone_end": 35.0
+    }
+  ],
+  "solver_counts": [
+    {
+      "method": "greedy",
+      "stage": "dispatch",
+      "source": "solver",
+      "count": 4
+    },
+    {
+      "method": "greedy",
+      "stage": "planning",
+      "source": "greedy",
+      "count": 4
+    },
+    {
+      "method": "myopic",
+      "stage": "dispatch",
+      "source": "solver",
+      "count": 4
+    },
+    {
+      "method": "myopic",
+      "stage": "planning",
+      "source": "solver",
+      "count": 4
+    },
+    {
+      "method": "rolling_4",
+      "stage": "dispatch",
+      "source": "solver",
+      "count": 4
+    },
+    {
+      "method": "rolling_4",
+      "stage": "planning",
+      "source": "solver",
+      "count": 4
+    }
+  ]
+}
