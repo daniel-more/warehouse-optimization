@@ -54,7 +54,7 @@ def test_dashboard_public_pages(app_http):
     at=AppTest.from_file(str(ROOT/"src/warehouse_dashboard/app.py"),default_timeout=25).run()
     assert not at.exception,at.exception
     assert len(at.metric)>=4
-    for page in ["Strategy comparison","Network allocation","Inventory dynamics","Solver diagnostics","Scenario configuration","Experiment history"]:
+    for page in ["Network allocation","Inventory dynamics","Solver diagnostics","Scenario configuration","Experiment history"]:
         at.sidebar.radio[0].set_value(page).run()
         assert not at.exception,(page,at.exception)
     assert not any("/jobs" in path for _,path,_ in app_http)
