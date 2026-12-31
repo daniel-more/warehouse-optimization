@@ -5,6 +5,7 @@ from warehouse_optimizer.dynamic_data import generate_dynamic
 from warehouse_optimizer.network import inputs
 from warehouse_optimizer.strategies import (automation_capacity,rule_targets,rule_placement,
     compare_strategies,plan_policy,POLICIES)
+from warehouse_optimizer.strategy_study import run_study
 from warehouse_optimizer.inventory_state import transition
 from warehouse_optimizer.dynamic_optimization import greedy_week
 
@@ -57,3 +58,26 @@ def test_six_policies_matched_demand_and_inventory(scenario):
     # no cross-policy leakage: the initial state is unchanged
     first=inv[inv.week==1].pivot(index=["sku","dc","area"],columns="method",values="opening")
     assert (first.nunique(axis=1)==1).all()
+
+
+def test_parallel_compare_and_study_match_sequential(scenario, tmp_path):
+    seq = compare_strategies(scenario, time_limit=2., mip_gap=0.01, workers=1)
+    par = compare_strategies(scenario, time_limit=2., mip_gap=0.01, workers=2)
+    assert list(seq["comparison"].method) == list(par["comparison"].method)
+    assert seq["comparison"].objective.to_numpy() == pytest.approx(
+        par["comparison"].objective.to_numpy(), rel=1e-4, abs=1e-3)
+    with pytest.raises(ValueError, match="workers"):
+        compare_strategies(scenario, workers=0)
+
+    out_seq = run_study(tmp_path / "seq", n_skus=4, weeks=3, seed=7,
+                        capacities=(80, 100), time_limit=2., mip_gap=0.01, workers=1)
+    out_par = run_study(tmp_path / "par", n_skus=4, weeks=3, seed=7,
+                        capacities=(80, 100), time_limit=2., mip_gap=0.01, workers=2)
+    assert list(out_seq.capacity_pct) == list(out_par.capacity_pct)
+    assert list(out_seq.method) == list(out_par.method)
+    assert out_seq.objective.to_numpy() == pytest.approx(
+        out_par.objective.to_numpy(), rel=1e-4, abs=1e-3)
+    assert (tmp_path / "par" / "run_manifest.json").exists()
+    assert (tmp_path / "par" / "sensitivity.csv").exists()
+    with pytest.raises(ValueError, match="workers"):
+        run_study(tmp_path / "bad", n_skus=4, weeks=3, workers=True)

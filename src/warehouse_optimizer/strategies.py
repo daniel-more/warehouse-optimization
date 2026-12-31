@@ -1,5 +1,7 @@
 """Matched allocation-policy study. Rules use only the current forecast vintage."""
+from concurrent.futures import ProcessPoolExecutor
 import math
+import os
 from dataclasses import replace
 from functools import partial
 
@@ -175,16 +177,25 @@ def plan_policy(z, state, arrivals, forecasts, kind, **opts):
     return plans, diag
 
 
-def compare_strategies(s, progress=None, **opts):
-    runs = [
-        simulate(s,
-                 h,
-                 name,
-                 planner=partial(plan_policy, kind=kind),
-                 progress=progress,
-                 **opts)
-        for name, h, kind in POLICIES
-    ]
+def _init_worker():
+    """Keep linear algebra libraries single-threaded inside parallel workers."""
+    for var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+                "NUMEXPR_NUM_THREADS"):
+        os.environ[var] = "1"
+
+
+def run_policy(s, name, horizon, kind, progress=None, **opts):
+    """Run one named policy simulation (picklable top-level worker entry)."""
+    return simulate(s,
+                    horizon,
+                    name,
+                    planner=partial(plan_policy, kind=kind),
+                    progress=progress,
+                    **opts)
+
+
+def summarize_strategy_runs(runs):
+    """Aggregate per-policy simulation tables into comparison metrics."""
     tables = summarize(runs)
     comp = tables["comparison"]
     diag = tables["solver_diagnostics"]
@@ -206,3 +217,32 @@ def compare_strategies(s, progress=None, **opts):
         on="method")
     tables["comparison"] = comp
     return tables
+
+
+def _run_policy_task(s, name, horizon, kind, progress, opts):
+    return name, run_policy(s, name, horizon, kind, progress=progress, **opts)
+
+
+def compare_strategies(s, progress=None, workers=1, **opts):
+    if isinstance(workers, bool) or not isinstance(workers, int) or workers < 1:
+        raise ValueError("workers must be a positive integer")
+    effective_workers = min(workers, len(POLICIES))
+    if effective_workers == 1:
+        runs = [
+            run_policy(s, name, h, kind, progress=progress, **opts)
+            for name, h, kind in POLICIES
+        ]
+    else:
+        results = {}
+        with ProcessPoolExecutor(max_workers=effective_workers,
+                                 initializer=_init_worker) as pool:
+            # Schedule heaviest policies (S06, S05) first to minimize makespan.
+            futures = [
+                pool.submit(_run_policy_task, s, name, h, kind, progress, opts)
+                for name, h, kind in reversed(POLICIES)
+            ]
+            for fut in futures:
+                name, run = fut.result()
+                results[name] = run
+        runs = [results[name] for name, _, _ in POLICIES]
+    return summarize_strategy_runs(runs)
