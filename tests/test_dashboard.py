@@ -15,7 +15,12 @@ PASSWORD="test-dashboard-password"
 
 @pytest.fixture
 def api(tmp_path):
-    with TestClient(create_app(Settings(data_dir=tmp_path,reference_dir=ROOT/"results",api_key=KEY))) as c:
+    with TestClient(create_app(Settings(
+        data_dir=tmp_path,
+        reference_dir=ROOT/"results",
+        showcase_ids=("dynamic_demo","dynamic_small","strategy_study"),
+        api_key=KEY,
+    ))) as c:
         yield c
 
 def test_public_references_are_separate_from_live_jobs(api):

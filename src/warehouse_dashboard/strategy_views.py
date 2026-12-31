@@ -1,9 +1,10 @@
-"""Business comparison wrapper and guest-only execution. No private API credentials."""
+"""Business comparison wrapper and guest-only execution with immediate full visualization."""
 import os
 import pandas as pd
 import requests
 import streamlit as st
 
+from .client import MemoryDataset
 from . import views
 
 
@@ -49,6 +50,51 @@ def guest_available():
         return False
 
 
+def build_guest_dataset(job):
+    """Adapt a completed guest result payload into a full MemoryDataset for all views."""
+    data = job.get("result") or {}
+    tables = {}
+    for key in ("comparison", "weekly", "inventory", "flows", "utilization", "shortages", "solver_diagnostics"):
+        rows = data.get(key)
+        if rows:
+            tables[f"{key}.csv"] = pd.DataFrame(rows)
+    cfg = data.get("config") or {
+        "mode": "strategy_study",
+        "n_skus": 6,
+        "n_dcs": 3,
+        "n_regions": 5,
+        "weeks": 4,
+        "capacities": [job.get("capacity_pct", 100)],
+        "time_limit": 1.0,
+    }
+    pct = job.get("capacity_pct", 100)
+    return MemoryDataset(
+        id=f"guest-{pct}",
+        name=f"Guest experiment · {pct}% automated throughput",
+        config=cfg,
+        tables=tables,
+    )
+
+
+def _poll_guest_running(token, pct):
+    """Poll guest job status every 2s until complete, then trigger full-app rerun."""
+    @st.fragment(run_every="2s")
+    def _monitor():
+        try:
+            current = guest_request("/status", token=token)["job"]
+        except RuntimeError as ex:
+            st.error(str(ex))
+            return
+        if not current or current["status"] != "running":
+            st.rerun(scope="app")
+            return
+        st.info(f"Running six strategies at {pct}% automated throughput (auto-refreshing every 2s, up to 150s)...")
+        if st.button("Refresh experiment"):
+            st.rerun(scope="app")
+
+    _monitor()
+
+
 def guest_page():
     st.subheader("Invited guest experiments")
     st.caption("Six policies · 6 SKUs · 3 DCs · 5 regions · 4 weeks · fixed seed 42")
@@ -88,12 +134,34 @@ def guest_page():
     if job:
         st.write(f"Experiment: {job['capacity_pct']}% automated throughput · {job['status'].capitalize()}")
         if job["status"] == "running":
-            st.info("Optimization is running. Allow up to 150 seconds.")
-            st.button("Refresh experiment")
+            _poll_guest_running(token, job["capacity_pct"])
         elif job["status"] == "completed":
-            data = job["result"]
-            df = pd.DataFrame(data["comparison"])
-            comparison(df, "guest")
-            st.download_button("Download experiment results", df.to_csv(index=False), "guest_comparison.csv", "text/csv")
+            ds = build_guest_dataset(job)
+            has_detail = ds.table("inventory.csv") is not None and ds.table("solver_diagnostics.csv") is not None
+            if has_detail:
+                tab_ov, tab_net, tab_inv, tab_diag = st.tabs([
+                    "Overview",
+                    "Network & capacity",
+                    "Inventory & demand",
+                    "Solver diagnostics",
+                ])
+                with tab_ov:
+                    views.overview(ds)
+                with tab_net:
+                    views.network(ds)
+                with tab_inv:
+                    views.inventory(ds)
+                with tab_diag:
+                    views.diagnostics(ds)
+            else:
+                df = ds.table("comparison.csv")
+                comparison(df, "guest")
+                if df is not None:
+                    st.download_button(
+                        "Download experiment results",
+                        df.to_csv(index=False),
+                        "guest_comparison.csv",
+                        "text/csv",
+                    )
         else:
             st.error(job.get("error", "Experiment failed."))

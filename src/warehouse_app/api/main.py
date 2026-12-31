@@ -53,6 +53,28 @@ def create_app(settings=None):
     def get(id: UUID):return job(id)
     @app.get("/api/v1/jobs/{id}/events",dependencies=protected)
     def events(id: UUID):job(id);return store.events(str(id))
+    @app.get("/api/v1/jobs/{id}/progress",dependencies=protected)
+    def progress(id: UUID):
+        row=job(id)
+        log_path=settings.runs/str(id)/"execution.log"
+        lines=[]
+        if log_path.is_file() and not log_path.is_symlink():
+            try:
+                size=log_path.stat().st_size
+                with log_path.open("rb") as fh:
+                    if size>8192:fh.seek(size-8192)
+                    raw=fh.read().decode("utf-8",errors="replace")
+                lines=[ln.strip() for ln in raw.splitlines() if ln.strip()][-12:]
+            except OSError:
+                lines=[]
+        return {
+            "id":row["id"],
+            "status":row["status"],
+            "runtime_seconds":row["runtime_seconds"],
+            "cancel_requested":row["cancel_requested"],
+            "error":row["error"],
+            "log_tail":lines,
+        }
     @app.post("/api/v1/jobs/{id}/cancel",status_code=202,dependencies=protected)
     def cancel(id: UUID):
         try:
@@ -76,7 +98,7 @@ def create_app(settings=None):
         try:path=allowed_file(completed(id),filename)
         except FileNotFoundError:raise HTTPException(404,"Output file not found")
         return FileResponse(path,filename=filename)
-    app.include_router(catalog_router(settings.reference_dir))
+    app.include_router(catalog_router(settings.reference_dir,showcase_ids=settings.showcase_ids))
     return app
 
 app=create_app()

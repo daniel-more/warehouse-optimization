@@ -4,12 +4,28 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
+def parse_showcase_ids(raw):
+    """Parse WAREHOUSE_SHOWCASE_IDS env var into None (unset), '*' (all), or tuple of IDs."""
+    if raw is None:
+        return None
+    text = raw.strip()
+    if not text:
+        return None
+    if text == "*":
+        return "*"
+    ids = tuple(dict.fromkeys(part.strip() for part in text.split(",") if part.strip()))
+    return ids or None
+
+
 @dataclass(frozen=True)
 class Settings:
     data_dir: Path = field(default_factory=lambda: Path(
         os.getenv("WAREHOUSE_DATA_DIR", "app_data")))
     reference_dir: Path = field(default_factory=lambda: Path(
         os.getenv("WAREHOUSE_REFERENCE_DIR", "results")))
+    showcase_ids: tuple[str, ...] | str | None = field(
+        default_factory=lambda: parse_showcase_ids(
+            os.getenv("WAREHOUSE_SHOWCASE_IDS")))
     api_key: str = field(
         default_factory=lambda: os.getenv("WAREHOUSE_API_KEY", ""))
     max_active: int = field(

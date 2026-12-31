@@ -40,7 +40,12 @@ def verify_outputs(directory, config):
     manifest = json.loads((directory / "run_manifest.json").read_text())
     expected = dict(config)
     if expected.get("mode") == "independent": expected.pop("mode")
-    if manifest.get("config") != expected:
+    actual_cfg = manifest.get("config") or {}
+    if expected.get("mode") == "strategy_study":
+        if any(actual_cfg.get(k) != v for k, v in expected.items()):
+            raise ValueError("Output manifest configuration mismatch")
+        allowed_file(directory, "sensitivity.csv")
+    elif actual_cfg != expected:
         raise ValueError("Output manifest configuration mismatch")
     rows = records(directory / "comparison.csv")
     if not rows or any(

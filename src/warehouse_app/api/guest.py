@@ -23,8 +23,12 @@ def run_guest(capacity):
                        env=env,check=True,timeout=150,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         import pandas as pd
         root=Path(d)
-        return {k:json.loads(pd.read_csv(root/f"{k}.csv").to_json(orient="records"))
-                for k in ("comparison","weekly","solver_diagnostics")}
+        payload={k:json.loads(pd.read_csv(root/f"{k}.csv").to_json(orient="records"))
+                 for k in ("comparison","weekly","inventory","flows","utilization","shortages","solver_diagnostics")
+                 if (root/f"{k}.csv").is_file()}
+        manifest=json.loads((root/"run_manifest.json").read_text())
+        payload["config"]=manifest.get("config",{})
+        return payload
 
 class GuestService:
     def __init__(self,password,runner=run_guest,clock=time.monotonic):
