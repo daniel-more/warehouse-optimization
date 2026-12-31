@@ -164,21 +164,25 @@ def run_study(output,
     return combined
 
 
-def main():
+def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--output", required=True)
     p.add_argument("--small", action="store_true")
+    p.add_argument("--skus", type=int, default=None)
+    p.add_argument("--weeks", type=int, default=None)
     p.add_argument("--capacity", nargs="+", type=int, default=list(CAPACITIES))
     p.add_argument("--time-limit", type=float, default=2.)
     p.add_argument("--mip-gap", type=float, default=0.05)
     p.add_argument("--workers", type=int, default=None)
     p.add_argument("--relax-future", action="store_true")
     p.add_argument("--seed", type=int, default=42)
-    args = p.parse_args()
+    args = p.parse_args(argv)
+    n_skus = args.skus if args.skus is not None else (6 if args.small else 30)
+    weeks = args.weeks if args.weeks is not None else (4 if args.small else 12)
     print(
         run_study(args.output,
-                  n_skus=6 if args.small else 30,
-                  weeks=4 if args.small else 12,
+                  n_skus=n_skus,
+                  weeks=weeks,
                   capacities=args.capacity,
                   time_limit=args.time_limit,
                   mip_gap=args.mip_gap,

@@ -5,7 +5,7 @@ from warehouse_optimizer.dynamic_data import generate_dynamic
 from warehouse_optimizer.network import inputs
 from warehouse_optimizer.strategies import (automation_capacity,rule_targets,rule_placement,
     compare_strategies,plan_policy,POLICIES)
-from warehouse_optimizer.strategy_study import run_study
+from warehouse_optimizer.strategy_study import main as study_main, run_study
 from warehouse_optimizer.inventory_state import transition
 from warehouse_optimizer.dynamic_optimization import greedy_week
 
@@ -81,3 +81,20 @@ def test_parallel_compare_and_study_match_sequential(scenario, tmp_path):
     assert (tmp_path / "par" / "sensitivity.csv").exists()
     with pytest.raises(ValueError, match="workers"):
         run_study(tmp_path / "bad", n_skus=4, weeks=3, workers=True)
+
+
+def test_cli_skus_and_weeks_preserve_small_default(tmp_path):
+    import json
+    out = tmp_path / "cli_custom"
+    study_main([
+        "--output", str(out),
+        "--skus", "5",
+        "--weeks", "2",
+        "--capacity", "100",
+        "--time-limit", "0.5",
+        "--workers", "1",
+    ])
+    manifest = json.loads((out / "run_manifest.json").read_text())
+    assert manifest["config"]["n_skus"] == 5
+    assert manifest["config"]["weeks"] == 2
+    assert manifest["config"]["capacities"] == [100]
