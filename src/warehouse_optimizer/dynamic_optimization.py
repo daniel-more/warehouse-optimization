@@ -43,7 +43,7 @@ def greedy_week(z,state,arrivals,demand,exclusive=True,fixed=None):
         unmet[i,r]=max(0.,need)
     return Plan(placed,picked,unmet)
 
-def build_model(z,state,arrivals,forecasts,exclusive=True,zone_holding=.06,upstream_holding=.02,fixed=None):
+def build_model(z,state,arrivals,forecasts,exclusive=True,zone_holding=.06,upstream_holding=.02,fixed=None,placement_caps=None):
     """Forecasts/arrivals indexed 0..H-1, fixed allowed for one-week LP."""
     H=len(forecasts); A=[k for k,v in z["eligible"].items() if v]; I=z["I"];R=z["R"]
     by_i={i:[k for k in A if k[0]==i] for i in I}
@@ -64,6 +64,12 @@ def build_model(z,state,arrivals,forecasts,exclusive=True,zone_holding=.06,upstr
             if aa:
                 m.storage.add(sum(z["vol"][a[0]]*pre(t,a) for a in aa)<=z["space"][k])
                 m.throughput.add(sum(z["time"][a]*m.Q[t,a,r] for a in aa for r in R)<=z["minutes"][k])
+    if placement_caps is not None:
+        m.dc_quota=pyo.ConstraintList()
+        for t in m.T:
+            for (i,j),aa in by_dc.items():
+                if aa:
+                    m.dc_quota.add(sum(z["carton"][i]*m.K[t,k] for k in aa)<=placement_caps[t][i,j])
     if exclusive and fixed is None:
         m.Y=pyo.Var(m.T,m.A,domain=pyo.Binary);m.link=pyo.ConstraintList();m.one=pyo.ConstraintList()
         for t in m.T:
@@ -76,7 +82,7 @@ def build_model(z,state,arrivals,forecasts,exclusive=True,zone_holding=.06,upstr
     m.obj=pyo.Objective(expr=sum(sum(z["inbound"][k[:2]]*z["carton"][k[0]]*m.K[t,k]+zone_holding*m.E[t,k]+sum((z["pick"][k]+z["outbound"][k[1],r])*m.Q[t,k,r] for r in R) for k in A)+sum(upstream_holding*m.B[t,i]+sum(z["penalty"][i]*m.U[t,i,r] for r in R) for i in I) for t in m.T))
     return m
 
-def solve_window(z,state,arrivals,forecasts,exclusive=True,zone_holding=.06,upstream_holding=.02,time_limit=2.,mip_gap=.03,fixed=None,heuristic_only=False):
+def solve_window(z,state,arrivals,forecasts,exclusive=True,zone_holding=.06,upstream_holding=.02,time_limit=2.,mip_gap=.03,fixed=None,heuristic_only=False,placement_caps=None,fallback_plans=None):
     kwargs=dict(exclusive=exclusive,zone_holding=zone_holding,upstream_holding=upstream_holding)
     def evaluate(plans):
         s=state;total=0.
@@ -85,13 +91,21 @@ def solve_window(z,state,arrivals,forecasts,exclusive=True,zone_holding=.06,upst
         return total
     s=state;fallback=[]
     for t,d in enumerate(forecasts):
-        p=greedy_week(z,s,arrivals[t],d,exclusive,fixed if t==0 else None)
+        p=(fallback_plans[t] if fallback_plans is not None else
+           greedy_week(z,s,arrivals[t],d,exclusive,fixed if t==0 else None))
         s,_,_,_=transition(z,s,arrivals[t],d,p,**kwargs);fallback.append(p)
+    def check_caps(plans):
+        if placement_caps is None:return
+        for t,p in enumerate(plans):
+            for (i,j),q in placement_caps[t].items():
+                if sum(v for k,v in p.placed.items() if k[:2]==(i,j))>q+TOL:
+                    raise ValueError("Rule-based DC quota exceeded")
+    check_caps(fallback)
     base=evaluate(fallback);diag=dict(source="greedy",termination="heuristic",objective=base,bound=None,gap=None,seconds=0.,heuristic_objective=base)
     if heuristic_only:return fallback,diag
     start=time.perf_counter()
     try:
-        m=build_model(z,state,arrivals,forecasts,exclusive,zone_holding,upstream_holding,fixed)
+        m=build_model(z,state,arrivals,forecasts,exclusive,zone_holding,upstream_holding,fixed,placement_caps)
         solver=pyo.SolverFactory("appsi_highs");solver.options.update(time_limit=time_limit,mip_rel_gap=mip_gap,threads=1)
         result=solver.solve(m,load_solutions=False)
         diag["termination"]=str(result.solver.termination_condition)
@@ -105,6 +119,7 @@ def solve_window(z,state,arrivals,forecasts,exclusive=True,zone_holding=.06,upst
                 picked={(*k,r):max(0.,pyo.value(m.Q[t,k,r])) for k in m.A for r in m.R if pyo.value(m.Q[t,k,r])>1e-8}
                 unmet={(i,r):max(0.,pyo.value(m.U[t,i,r])) for i in m.I for r in m.R}
                 plans.append(Plan(placed,picked,unmet))
+            check_caps(plans)
             val=evaluate(plans)
             if abs(val-pyo.value(m.obj))>max(1e-4,abs(val)*1e-7):raise ValueError("Model objective/accounting mismatch")
             if val<=base+TOL:

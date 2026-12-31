@@ -4,7 +4,7 @@ A multi-period optimization framework for inventory placement and regional deman
 
 The framework uses **Python, Pyomo and HiGHS**, with a rolling-horizon planning approach that updates decisions as forecasts and inventory positions evolve. All data, costs, infrastructure and results are synthetic and illustrative.
 
-**Current release:** V0.6.0 — isolated public demo with HTTPS deployment, private operator dashboard, asynchronous API and worker. The optimization engine remains V0.3. This is a single-host decision-support prototype.
+**Current release:** V0.7.0 — six matched allocation policies, automation throughput sensitivity, and optional password-protected guest experiments. The optimization engine remains V0.3. This is a single-host decision-support prototype.
 
 ## Run the dashboard, API and worker
 
@@ -20,14 +20,26 @@ For local Python execution, authentication, cancellation, resource controls,
 and deployment instructions, see [deployment guide](docs/DEPLOYMENT.md).
 The API binds to loopback; keep it private. The previous CLI and notebooks remain available.
 
+## Matched strategy comparison (V0.7)
+
+Six placement policies (manual, greedy, myopic area/network and rolling
+area/network), identical synthetic inputs, and a common dispatch LP.
+The bundled 30-SKU, 12-week benchmark varies automated throughput at
+80%, 100% and 120%. See [strategy study and guest deployment](docs/STRATEGY_STUDY.md).
+The optional guest page runs a bounded 6-SKU, 4-week experiment without
+access to private jobs. Existing V0.3 replay/CLI and V0.6 HTTPS remain available.
+
 ## Optional public portfolio deployment
 
 V0.6 adds a separate reference-only API and read-only dashboard, on an isolated
 Docker bridge without a job volume or credentials. The private stack remains
-unchanged and available via SSH tunnel. To start both stacks locally:
+available via SSH tunnel. Guest execution is disabled until a separate password is configured. To start both stacks locally:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.public.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.public.yml build api
+docker compose -f docker-compose.yml -f docker-compose.public.yml build dashboard
+docker compose -f docker-compose.yml -f docker-compose.public.yml build public-api
+docker compose -f docker-compose.yml -f docker-compose.public.yml up -d --no-build
 ```
 
 The public instance is at http://127.0.0.1:8502; the private operator dashboard

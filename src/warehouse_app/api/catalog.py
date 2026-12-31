@@ -24,7 +24,7 @@ def catalog_router(reference_dir: Path):
         if id not in SCENARIOS:raise HTTPException(404,"Scenario not found")
         name,cfg=SCENARIOS[id];return {"id":id,"name":name,"config":cfg.model_dump()}
     # Public, immutable synthetic reference artifacts only. Never maps to live jobs.
-    references={"dynamic_demo":"12-week network benchmark","dynamic_small":"4-week small benchmark"}
+    references={"dynamic_demo":"12-week network benchmark","dynamic_small":"4-week small benchmark","strategy_study":"Six-strategy matched benchmark"}
     def reference_directory(id):
         if id not in references:raise HTTPException(404,"Reference scenario not found")
         directory=reference_dir/id

@@ -1,4 +1,6 @@
-# V0.6 — Public HTTPS portfolio demonstration
+# V0.6/V0.7 — Public HTTPS portfolio demonstration
+
+For V0.7 strategy study and optional bounded guest execution, follow the [V0.7 upgrade guide](STRATEGY_STUDY.md). This original V0.6 documentation describes the read-only public configuration; guest execution is disabled by default.
 
 This is an optional, single-host deployment for a synthetic portfolio. It is not
 an enterprise multi-tenant production system. The public UI can browse reference

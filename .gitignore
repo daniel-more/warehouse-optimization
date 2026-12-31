@@ -19,6 +19,13 @@ dist/
 !results/network_demo/**
 !results/network_small/
 !results/network_small/**
-.venv
-*.sqlite3
-*.db
+!results/dynamic_demo/
+!results/dynamic_demo/**
+!results/dynamic_small/
+!results/dynamic_small/**
+
+# Application runtime and secrets
+.env
+app_data/
+!results/strategy_study/
+!results/strategy_study/**

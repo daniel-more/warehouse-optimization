@@ -16,3 +16,5 @@ tests
 docs
 *.zip
 *.egg-info
+!results/strategy_study/
+!results/strategy_study/**
