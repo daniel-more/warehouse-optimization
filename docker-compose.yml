@@ -1,7 +1,6 @@
 name: warehouse-optimizer
 x-app: &app
-  build: .
-  image: warehouse-optimizer:0.6
+  image: warehouse-optimizer:0.7
   restart: unless-stopped
   init: true
   environment:
@@ -20,6 +19,7 @@ x-app: &app
 services:
   api:
     <<: *app
+    build: .
     ports:
       - "127.0.0.1:${WAREHOUSE_PORT:-8000}:8000"
     mem_limit: 512m
@@ -44,7 +44,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.dashboard
-    image: warehouse-dashboard:0.6
+    image: warehouse-dashboard:0.7
     restart: unless-stopped
     init: true
     depends_on:

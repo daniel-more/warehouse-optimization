@@ -7,6 +7,8 @@ COPY src/warehouse_app/__init__.py src/warehouse_app/result_service.py ./src/war
 COPY src/warehouse_app/api/__init__.py src/warehouse_app/api/catalog.py src/warehouse_app/api/schemas.py src/warehouse_app/api/public.py ./src/warehouse_app/api/
 COPY results/dynamic_demo /app/reference/dynamic_demo
 COPY results/dynamic_small /app/reference/dynamic_small
+COPY results/strategy_study /app/reference/strategy_study
+RUN test -s /app/reference/dynamic_demo/run_manifest.json && test -s /app/reference/dynamic_small/run_manifest.json && test -s /app/reference/strategy_study/sensitivity.csv
 RUN pip install --no-cache-dir "fastapi>=0.115,<1" "uvicorn>=0.30,<1" "pydantic>=2.9,<3" "pandas>=2.1,<3"
 USER warehouse
 EXPOSE 8000

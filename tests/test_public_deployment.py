@@ -18,7 +18,7 @@ def public_api():
 def test_public_catalog_has_no_live_job_routes(public_api):
     assert public_api.get("/health").json()["mode"]=="public-reference"
     assert len(public_api.get("/api/v1/scenarios").json())==4
-    assert {r["id"] for r in public_api.get("/api/v1/references").json()}=={"dynamic_demo","dynamic_small"}
+    assert {r["id"] for r in public_api.get("/api/v1/references").json()}=={"dynamic_demo","dynamic_small","strategy_study"}
     assert "objective" in public_api.get("/api/v1/references/dynamic_small/files/comparison.csv").text
     for path in ["/docs","/openapi.json","/api/v1/jobs","/api/v1/jobs/123",
                  "/api/v1/jobs/123/files/comparison.csv","/api/v1/references/live/files/comparison.csv",
@@ -58,7 +58,7 @@ def test_public_dashboard_has_no_operator_workflow(monkeypatch,public_api):
     assert not at.exception,at.exception
     assert "Experiment history" not in at.sidebar.radio[0].options
     assert not any(t.label=="Dashboard password" for t in at.text_input)
-    for page in ["Network allocation","Inventory dynamics","Solver diagnostics","Scenario configuration"]:
+    for page in ["Strategy comparison","Network allocation","Inventory dynamics","Solver diagnostics","Scenario configuration"]:
         at.sidebar.radio[0].set_value(page).run()
         assert not at.exception,(page,at.exception)
     next(b for b in at.button if b.label=="Preview configuration").click().run()
@@ -71,9 +71,14 @@ def test_compose_deployment_boundary():
     overlay=yaml.safe_load((ROOT/"docker-compose.public.yml").read_text())
     assert base["name"]=="warehouse-optimizer"
     assert "warehouse-data" in base["volumes"]
-    assert set(overlay["services"])=={"public-api","public-dashboard"}
+    assert set(overlay["services"])=={"public-api","public-dashboard","guest-api"}
     a=overlay["services"]["public-api"];d=overlay["services"]["public-dashboard"]
-    assert a["networks"]==d["networks"]==["public-demo"]
+    assert a["networks"]==["public-demo"] and d["networks"]==["public-demo","guest-demo"]
+    g=overlay["services"]["guest-api"]
+    assert g["networks"]==["guest-demo"] and not g.get("ports") and not g.get("volumes")
+    assert overlay["networks"]["guest-demo"]["internal"]
+    assert set(g["environment"])=={"WAREHOUSE_GUEST_PASSWORD"}
+    assert "WAREHOUSE_GUEST_PASSWORD" not in d["environment"]
     assert all("public-demo" not in s.get("networks",[]) for s in base["services"].values())
     assert not a.get("ports") and not a.get("volumes") and not d.get("volumes")
     assert a["read_only"] is True

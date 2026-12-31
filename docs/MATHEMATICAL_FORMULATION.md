@@ -114,20 +114,30 @@ Ineligible SKU–DC–area combinations ($g_{ija}=0$) are omitted from the Pyomo
 **7. Area authorization and exclusivity (optional)**
 
 $$
-E_{ija,t-1}+c_iK_{ijat}\le (S_{ja}/v_i)Y_{ijat}
-\qquad \forall i,j,a,t
+E_{ija,t-1}+c_iK_{ijat}\le M^{\text{pre}}_{ijat}Y_{ijat}
+\qquad \forall (i,j)\text{ dual-eligible},\; a\in\mathcal A,\; t
 $$
 
 $$
-\sum_a Y_{ijat}\le 1
-\qquad \forall i,j,t
+\sum_{a\in\mathcal A} Y_{ijat}\le 1
+\qquad \forall (i,j)\text{ dual-eligible},\; t
 $$
 
-The physical upper bound $S_{ja}/v_i$ is a valid Big-M. If authorization is zero no stock can occupy the area. A SKU may be stocked at multiple DCs but at most one area within each DC when exclusivity is enabled. Existing inventory occupies its original area until depleted; implicit relocation is not permitted.
+where $M^{\text{pre}}_{ijat}$ is a tightened per-arc, per-period upper bound on pre-pick stock rather than the loose zone-wide capacity $S_{ja}/v_i$. Specifically, the implementation bounds new placements $K_{ijat} \le K^{\text{ub}}_{ijat}$ and pre-pick stock $M^{\text{pre}}_{ijat}$ using the tightest valid limit across:
+
+- Zone storage capacity $S_{ja}/v_i$.
+- Cumulative available upstream supply $B_{i0} + \sum_{s \le t} A_{is}$ and (for area-only policies) cumulative rule placement ceilings.
+- Remaining horizon demand and picking throughput $\min\!\big(\sum_{s \ge t, r} d_{irs},\; (H-t) M_{ja}/p_{ija}\big)$ (with one-carton rounding headroom) whenever $h^E \ge h^B$ and $C^{in}_{ij} \ge 0$, which preserves global optimality.
+
+Binary variables $Y_{ijat}$ are instantiated only for dual-eligible $(i, j)$ pairs where both areas can hold positive pre-pick stock: single-area SKUs omit exclusivity binaries, and week-0 pairs locked by existing zone inventory ($E_{ija0} > 0$) fix the opposing area's placement $K_{ij a' 0} = 0$ directly. Whenever $c_i K^{\text{ub}}_{ijat} < M^{\text{pre}}_{ijat}$, the linking cut $K_{ijat} \le K^{\text{ub}}_{ijat} Y_{ijat}$ is also added. Keeping the clique form $\sum_a Y_{ijat} \le 1$ preserves solver clique/indicator reductions.
+
+If authorization is zero, no stock can occupy the area. A SKU may be stocked at multiple DCs but at most one area within each DC when exclusivity is enabled. Existing inventory occupies its original area until depleted; implicit relocation is not permitted.
 
 ## Rolling-horizon execution
 
-At planning origin $\tau$, optimize up to $H$ forecast weeks, truncated at the final evaluation week. Commit only the first week's carton placements. Then observe actual demand and solve a separate fixed-placement dispatch LP. Persist the ending inventory and advance one week.
+At planning origin $\tau$, optimize up to $H$ forecast weeks, truncated at the final evaluation week. Before invoking HiGHS, the solver computes and validates a feasible heuristic fallback plan and supplies it as a MIP warm-start whenever it satisfies variable bounds. Commit only the first week's carton placements, then observe actual demand and solve a separate fixed-placement dispatch LP. Persist the ending inventory and advance one week.
+
+An optional first-stage integer mode (`relax_future=True`, CLI `--relax-future`) enforces whole-carton integrality on $K_{ija0}$ and binary area exclusivity on $t=0$ while relaxing provisional future periods $t \ge 1$ to continuous LP lookahead. Committed week-0 placements remain strictly feasible under the same validation checks as the full MILP.
 
 This separates planning decisions from actual-demand execution and prevents future demand leakage. Policy comparisons use identical realized demand and receipts.
 
