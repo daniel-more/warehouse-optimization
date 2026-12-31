@@ -58,6 +58,10 @@ def test_public_dashboard_has_no_operator_workflow(monkeypatch,public_api):
     assert not at.exception,at.exception
     assert "Experiment history" not in at.sidebar.radio[0].options
     assert not any(t.label=="Dashboard password" for t in at.text_input)
+    bench=next(s for s in at.sidebar.selectbox if s.label=="Benchmark")
+    bench.select_index(bench.options.index("Six-strategy matched benchmark")).run()
+    assert not at.exception,at.exception
+    assert len(at.tabs)==2
     for page in ["Overview","Network allocation","Inventory dynamics","Solver diagnostics","Scenario configuration"]:
         at.sidebar.radio[0].set_value(page).run()
         assert not at.exception,(page,at.exception)
