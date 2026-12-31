@@ -10,14 +10,15 @@
       1,
       4
     ],
-    "time_limit": 2,
+    "time_limit": 10,
     "mip_gap": 0.03,
     "exclusive": true,
+    "relax_future": true,
     "zone_holding": 0.06,
     "upstream_holding": 0.02
   },
   "versions": {
-    "python": "3.12.16",
+    "python": "3.14.11",
     "pyomo": "6.11.0",
     "highspy": "1.16.1"
   },
@@ -41,37 +42,37 @@
     },
     {
       "method": "myopic",
-      "objective": 56718.03,
-      "direct_cost": 41379.61,
-      "inbound_cost": 8358.008,
-      "picking_cost": 22957.302,
-      "outbound_cost": 9094.2,
-      "holding_cost": 970.1,
-      "shortage_cost": 15338.42,
+      "objective": 56515.7433394941,
+      "direct_cost": 41353.083339494,
+      "inbound_cost": 8355.0,
+      "picking_cost": 22962.5209758577,
+      "outbound_cost": 9067.4223636364,
+      "holding_cost": 968.14,
+      "shortage_cost": 15162.66,
       "demand": 26406.0,
-      "fulfilled": 25275.0,
-      "unmet": 1131.0,
-      "placed": 24916,
-      "fill_rate": 0.9571688253,
-      "upstream_end": 2986.0,
+      "fulfilled": 25279.0,
+      "unmet": 1127.0,
+      "placed": 24920,
+      "fill_rate": 0.957320306,
+      "upstream_end": 2982.0,
       "zone_end": 119.0
     },
     {
       "method": "rolling_4",
-      "objective": 67500.755,
-      "direct_cost": 40028.475,
-      "inbound_cost": 8029.792,
-      "picking_cost": 22189.823,
-      "outbound_cost": 8688.9,
-      "holding_cost": 1119.96,
-      "shortage_cost": 27472.28,
+      "objective": 58063.553,
+      "direct_cost": 41118.663,
+      "inbound_cost": 8324.538,
+      "picking_cost": 22796.215,
+      "outbound_cost": 9013.25,
+      "holding_cost": 984.66,
+      "shortage_cost": 16944.89,
       "demand": 26406.0,
-      "fulfilled": 24360.0,
-      "unmet": 2046.0,
-      "placed": 24006,
-      "fill_rate": 0.9225176096,
-      "upstream_end": 3896.0,
-      "zone_end": 124.0
+      "fulfilled": 25147.0,
+      "unmet": 1259.0,
+      "placed": 24796,
+      "fill_rate": 0.9523214421,
+      "upstream_end": 3106.0,
+      "zone_end": 127.0
     }
   ],
   "solver_counts": [
@@ -108,14 +109,8 @@
     {
       "method": "rolling_4",
       "stage": "planning",
-      "source": "greedy",
-      "count": 1
-    },
-    {
-      "method": "rolling_4",
-      "stage": "planning",
       "source": "solver",
-      "count": 11
+      "count": 12
     }
   ]
 }

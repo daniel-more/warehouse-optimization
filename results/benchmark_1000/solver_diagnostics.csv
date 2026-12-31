@@ -1,2 +1,0 @@
-dc,termination,source,incumbent_objective,chosen_objective,best_bound,relative_gap,build_seconds,solve_seconds,variables,constraints,eligible_arcs,error
-DC01,optimal,milp,68207.658,68207.658,68207.48256566495,2.5720621436322e-06,0.16788403900000048,2.121734704000005,5752,7710,1584,
