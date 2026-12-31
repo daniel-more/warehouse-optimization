@@ -14,7 +14,8 @@ def simulate(s,
              time_limit=2.,
              mip_gap=.03,
              planner=None,
-             progress=None):
+             progress=None,
+             relax_future=False):
     if not isinstance(horizon, int) or horizon < 1:
         raise ValueError("horizon must be positive")
     validate_network(s.network)
@@ -25,7 +26,9 @@ def simulate(s,
                 zone_holding=zone_holding,
                 upstream_holding=upstream_holding,
                 time_limit=time_limit,
-                mip_gap=mip_gap)
+                mip_gap=mip_gap,
+                relax_future=relax_future)
+    dispatch_opts = {**opts, "relax_future": False}
     accounting = {
         k: opts[k]
         for k in ("exclusive", "zone_holding", "upstream_holding")
@@ -51,7 +54,7 @@ def simulate(s,
         # Commit placement before observing actual, then solve the dispatch LP.
         execution, rec = solve_window(z,
                                       state, [arrival[0]], [s.actual[t]],
-                                      **opts,
+                                      **dispatch_opts,
                                       fixed=plans[0].placed)
         p = execution[0]
         end, met, vol, mins = transition(z, state, arrival[0], s.actual[t], p,
@@ -66,6 +69,13 @@ def simulate(s,
         metrics.append(row)
         for stage, d in [("planning", diag), ("dispatch", rec)]:
             diagnostics.append(dict(method=method, week=t, stage=stage, **d))
+        placed_by_i = {}
+        for k, v in p.placed.items():
+            placed_by_i[k[0]] = placed_by_i.get(k[0], 0.) + v
+        picked_by_arc = {}
+        for a, v in p.picked.items():
+            arc = a[:3]
+            picked_by_arc[arc] = picked_by_arc.get(arc, 0.) + v
         for i in z["I"]:
             inventory.append(
                 dict(method=method,
@@ -75,7 +85,7 @@ def simulate(s,
                      area="upstream",
                      opening=state.upstream[i],
                      arrivals=arrival[0][i],
-                     placed=-sum(v for k, v in p.placed.items() if k[0] == i),
+                     placed=-placed_by_i.get(i, 0.),
                      picked=0.,
                      ending=end.upstream[i]))
         for k in z["eligible"]:
@@ -89,7 +99,7 @@ def simulate(s,
                      opening=state.zone.get(k, 0.),
                      arrivals=0.,
                      placed=p.placed.get(k, 0.),
-                     picked=sum(v for a, v in p.picked.items() if a[:3] == k),
+                     picked=picked_by_arc.get(k, 0.),
                      ending=end.zone.get(k, 0.)))
         for (i, j, a, r), v in p.picked.items():
             flows.append(
