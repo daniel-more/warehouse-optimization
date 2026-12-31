@@ -255,3 +255,27 @@ def test_relax_future_commits_valid_week0_plan(scenario):
     assert diag["source"] == "solver"
     assert diag["termination"] == "optimal"
     transition(z, s.initial, arr[0], fcs[0], plans[0])
+
+
+def test_dynamic_pipeline_accepts_relax_future(tmp_path):
+    import json
+    from warehouse_optimizer.dynamic_pipeline import run_dynamic
+    cfg = {
+        "mode": "dynamic",
+        "n_skus": 4,
+        "n_dcs": 2,
+        "n_regions": 2,
+        "weeks": 3,
+        "seed": 7,
+        "horizons": [1, 3],
+        "time_limit": 2.0,
+        "mip_gap": 0.03,
+        "exclusive": True,
+        "relax_future": True,
+        "zone_holding": 0.06,
+        "upstream_holding": 0.02,
+    }
+    comp, diag = run_dynamic(cfg, tmp_path)
+    assert set(comp.method) == {"greedy", "myopic", "rolling_3"}
+    manifest = json.loads((tmp_path / "run_manifest.json").read_text())
+    assert manifest["config"]["relax_future"] is True

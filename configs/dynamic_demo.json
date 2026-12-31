@@ -9,9 +9,10 @@
         1,
         4
     ],
-    "time_limit": 120,
+    "time_limit": 10,
     "mip_gap": 0.03,
     "exclusive": true,
+    "relax_future": true,
     "zone_holding": 0.06,
     "upstream_holding": 0.02
 }

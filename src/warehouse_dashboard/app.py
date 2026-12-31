@@ -202,9 +202,10 @@ def scenario():
             seconds = a.number_input("Seconds per solve", min_value=0.1, max_value=120.0, value=float(cfg["time_limit"]), step=1.0)
             gap = b.number_input("Target MIP gap (%)", min_value=0.0, max_value=25.0, value=100 * cfg["mip_gap"], step=0.5)
             exclusive = c.checkbox("Exclusive area per SKU/DC", value=cfg["exclusive"])
-            a, b = st.columns(2)
+            a, b, c = st.columns(3)
             zone = a.number_input("DC holding ($/unit/week)", min_value=0.0, max_value=100.0, value=float(cfg["zone_holding"]), step=0.01)
             upstream = b.number_input("Upstream holding ($/unit/week)", min_value=0.0, max_value=100.0, value=float(cfg["upstream_holding"]), step=0.01)
+            relax_future = c.checkbox("LP future lookahead (t ≥ 1)", value=bool(cfg.get("relax_future", False)))
             submitted = st.form_submit_button("Submit optimization" if operator else "Preview configuration", type="primary")
             config = dict(
                 mode="dynamic",
@@ -219,6 +220,7 @@ def scenario():
                 exclusive=exclusive,
                 zone_holding=float(zone),
                 upstream_holding=float(upstream),
+                relax_future=bool(relax_future),
             )
             invalid_msg = (
                 "Use a horizon no longer than the evaluation period and reduce the model size."

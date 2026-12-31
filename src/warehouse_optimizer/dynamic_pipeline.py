@@ -7,11 +7,11 @@ from .dynamic_data import generate_dynamic
 from .rolling_horizon import compare
 
 def run_dynamic(config,output):
-    allowed={"mode","n_skus","n_dcs","n_regions","seed","weeks","horizons","exclusive","zone_holding","upstream_holding","time_limit","mip_gap"}
+    allowed={"mode","n_skus","n_dcs","n_regions","seed","weeks","horizons","exclusive","zone_holding","upstream_holding","time_limit","mip_gap","relax_future"}
     if set(config)-allowed:raise ValueError(f"Unknown config: {set(config)-allowed}")
     output=Path(output);output.mkdir(parents=True,exist_ok=True)
     s=generate_dynamic(**{k:v for k,v in config.items() if k in {"n_skus","n_dcs","n_regions","seed","weeks"}})
-    opts={k:v for k,v in config.items() if k in {"horizons","exclusive","zone_holding","upstream_holding","time_limit","mip_gap"}}
+    opts={k:v for k,v in config.items() if k in {"horizons","exclusive","zone_holding","upstream_holding","time_limit","mip_gap","relax_future"}}
     tables=compare(s,**opts)
     for k,v in s.network.tables().items():v.to_csv(output/f"input_{k}.csv",index=False)
     pd.DataFrame([(t,i,v) for t,d in s.arrivals.items() for i,v in d.items()],columns=["week","sku","units"]).to_csv(output/"input_arrivals.csv",index=False)

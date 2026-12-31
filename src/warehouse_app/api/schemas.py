@@ -31,6 +31,7 @@ class DynamicConfig(NetworkConfig):
         default_factory=lambda: [1, 4], min_length=1, max_length=4)
     zone_holding: float = Field(default=.06, ge=0, le=100)
     upstream_holding: float = Field(default=.02, ge=0, le=100)
+    relax_future: bool = False
 
     @model_validator(mode="after")
     def check_horizons(self):
