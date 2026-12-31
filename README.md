@@ -25,7 +25,12 @@ The API binds to loopback; keep it private. The previous CLI and notebooks remai
 Six placement policies (manual, greedy, myopic area/network and rolling
 area/network), identical synthetic inputs, and a common dispatch LP.
 The bundled 30-SKU, 12-week benchmark varies automated throughput at
-80%, 100% and 120%. See [strategy study and guest deployment](docs/STRATEGY_STUDY.md).
+80%, 100% and 120%. The dynamic placement MILP uses tightened per-arc Big-M
+bounds, active-only exclusivity cliques, and validated heuristic MIP warm
+starts; the strategy study runs policy-capacity combinations in parallel across
+CPU cores and supports custom dimensions (`--skus`, `--weeks`), `--mip-gap`,
+`--workers`, and optional first-stage integer lookahead (`--relax-future`).
+See [strategy study and guest deployment](docs/STRATEGY_STUDY.md).
 The optional guest page runs a bounded 6-SKU, 4-week experiment without
 access to private jobs. Existing V0.3 replay/CLI and V0.6 HTTPS remain available.
 
@@ -91,11 +96,13 @@ python -m pytest -q
 
 On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`.
 
-Run the small smoke test and the larger dynamic replay as separate commands:
+Run the small smoke test, dynamic replay, or matched six-policy strategy study as separate commands:
 
 ```bash
 python -m warehouse_optimizer --config configs/dynamic_small.json --output results/my_small
 python -m warehouse_optimizer --config configs/dynamic_demo.json --output results/my_demo
+python -m warehouse_optimizer.strategy_study --capacity 80 100 120 --time-limit 30 --output results/my_study
+python -m warehouse_optimizer.strategy_study --skus 100 --weeks 12 --capacity 80 100 120 --time-limit 30 --relax-future --output results/my_study_100
 ```
 
 The included reference results in `results/dynamic_demo/` and `results/dynamic_small/` are reproducible examples; write experimental runs to separate directories. Solver timing and time-limited incumbent quality can vary by machine and solver version.
@@ -158,8 +165,10 @@ results/                 Synthetic reference runs
 src/warehouse_optimizer/
     dynamic_data.py       Scenario and forecast vintages
     inventory_state.py    State transition and independent validation
-    dynamic_optimization.py  Placement MILP and dispatch LP
+    dynamic_optimization.py  Tightened placement MILP, warm-start and dispatch LP
     rolling_horizon.py    Policy replay and state ledger
+    strategies.py         Matched six-policy rules and parallel policy runner
+    strategy_study.py     Capacity-sensitivity CLI and parallel study orchestration
     dynamic_pipeline.py   Batch I/O and run manifest
     network.py            Single-period network formulation
     optimization.py       Independent DC formulation
@@ -202,7 +211,7 @@ The current version assumes deterministic forecasts, known receipts, immediate a
 
 Planned extensions:
 
-- Improve formulation strength, warm starts and computational benchmarking.
+- Scale beyond monolithic MILP for large catalogs (10k–200k+ SKUs) via Lagrangian / Dantzig–Wolfe capacity decomposition and vectorized array storage.
 - Analyze sensitivity to service penalties, capacity and forecast errors across multiple scenarios.
 - Add inventory relocation, transfer lead times and rehandling costs.
 - Evaluate uncertainty and service-level constraints.

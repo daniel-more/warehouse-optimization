@@ -16,10 +16,18 @@ Interpretation: one-week MILP reduced the objective by 22.7% against greedy; fou
 
 Why did rolling underperform? Limited solver time, forecast error and the truncated horizon are hypotheses, not causal conclusions. Test different time limits and horizons, tighten MIP formulation, warm-start, replay multiple seeds, compare service and cost, and calibrate shortage penalties against real business economics. A production deployment would select a policy based on repeated evaluation and service targets, not simply on planning horizon length.
 
+## Formulation and runtime updates
+Subsequent engine updates strengthened the dynamic MILP and study runner without changing the mathematical optimum of the exact model:
+- Tight per-period, per-arc Big-M bounds (`M_pre`, `K_ub`), explicit variable bounds, and active-only exclusivity cliques (`Y_auto + Y_manual <= 1`, fixing week-0 areas already occupied by opening stock).
+- Validated fallback plans passed to `appsi_highs` as MIP warm starts.
+- Optional first-stage integer lookahead (`relax_future=True` / `--relax-future`), keeping committed week-0 placements strictly integer/exclusive while solving provisional weeks $t \ge 1$ continuously.
+- Multi-process parallel execution across `(capacity, policy)` runs in `strategy_study.py` (heaviest-first LPT scheduling with single-threaded solver workers).
+
 ## Production path
 - Validate actual WMS inventory, receipts, forecast vintages, capacity and cost master data.
 - Explicit transfer lead times, service targets, returns and replenishment uncertainty where necessary.
-- Improve MIP performance; track solution status, bounds, runtime and exceptions. Use feasible fallback and operational acceptance checks.
+- For large catalogs (10k–200k+ SKUs), replace monolithic Pyomo MILPs and Python dict-of-tuple state loops with vectorized array storage and capacity decomposition (e.g., Lagrangian / Dantzig–Wolfe over the global DC-area storage and throughput constraints).
+- Track solution status, bounds, runtime and exceptions; keep feasible fallback and operational acceptance checks.
 - Batch scheduling, run ID/versioning, durable inputs and outputs, approval and handoff to WMS. This version is a local prototype, not a deployed production service.
 
 ## Technical discussion

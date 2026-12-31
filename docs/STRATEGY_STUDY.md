@@ -51,28 +51,68 @@ unrestricted cost-ranked heuristic as a feasible fallback.
 
 ## Experiment
 
-Default: 30 SKUs, 3 DCs, 5 regions, 12 weeks, seed 42, exclusivity enabled.
+Default: 30 SKUs, 3 DCs, 5 regions, 12 weeks, seed 42, exclusivity enabled,
+target relative MIP gap 5% (`--mip-gap 0.05`), and 2-second default per-week
+solver time limit (`--time-limit 2`).
 Three matched datasets differ *only* in automated pick minutes at 80, 100,
 and 120% of the base value; no changes to storage, demand, initial inventory,
 costs, or receipts. Both lookaheads share a one-second MILP time limit in the
-bundled study; dispatch shares the same configured limit. Different horizons
-can have different achieved gaps and heuristic fallbacks, so results do not
-establish that one planning policy is inherently superior.
+bundled reference study; dispatch shares the same configured limit. Different
+horizons can have different achieved gaps and heuristic fallbacks, so results
+do not establish that one planning policy is inherently superior.
 
 ```bash
-python -m warehouse_optimizer.strategy_study --output results/my_study --time-limit 1
+# Default 30-SKU, 12-week, 3-capacity study (parallel across CPU cores)
+python -m warehouse_optimizer.strategy_study --output results/my_study --time-limit 30
+
+# Fast 30-SKU study using first-stage integer lookahead (week 0 exact, weeks t >= 1 LP)
+python -m warehouse_optimizer.strategy_study --output results/my_study_fast --time-limit 30 --mip-gap 0.03 --relax-future
+
+# Custom dimensions (e.g. 100 SKUs, 12 weeks)
+python -m warehouse_optimizer.strategy_study --skus 100 --weeks 12 --capacity 80 100 120 --time-limit 30 --mip-gap 0.05 --relax-future --output results/my_study_100
+
+# Bounded small smoke test (6 SKUs, 4 weeks, single worker by default)
 python -m warehouse_optimizer.strategy_study --small --capacity 100 --output results/my_guest_test --time-limit 1
 ```
 
-The first command generates 18 policy-capacity combinations. The second runs
-six policies on 6 SKUs, 3 DCs, 5 regions, four weeks. The default horizon is
-four weeks for S05/S06 (shrinks at end of replay). Synthetic datasets are
-generated once per study. Root comparison/inventory/flow/weekly files refer
-to 100% (or the single requested capacity); `sensitivity.csv` contains all
-policy-capacity totals and `sensitivity_diagnostics.csv` all solve records.
-Input capacity CSV holds base capacity; auto minutes are scaled by the
-capacity percent in sensitivity. Full inputs are provided for replication.
-Runtime and solver incumbents can vary by hardware and package version.
+### CLI options and parallel execution
+
+| Flag | Default | Description |
+|---|---|---|
+| `--output` | *(required)* | Output directory for CSVs and `run_manifest.json` |
+| `--small` | off | Preset for 6 SKUs, 4 weeks (used by the guest demo; defaults to `--workers 1`) |
+| `--skus` | `30` (`6` with `--small`) | Override number of synthetic SKUs |
+| `--weeks` | `12` (`4` with `--small`) | Override simulation length in weeks |
+| `--capacity` | `80 100 120` | Unique automation throughput percentages to evaluate |
+| `--time-limit` | `2.0` | Per-week MILP/LP solver time budget in seconds |
+| `--mip-gap` | `0.05` | Relative MIP optimality gap tolerance |
+| `--workers` | auto (`1` for `--small`) | Parallel worker processes across `(capacity, policy)` runs |
+| `--relax-future` | off | Keep week-0 placement strictly integer/exclusive; relax forecast weeks $t \ge 1$ to continuous LP lookahead |
+| `--seed` | `42` | Random seed for synthetic dataset generation |
+
+When `workers > 1`, `run_study` flattens all `len(capacities) × 6` policy runs
+into a single `ProcessPoolExecutor` scheduled heaviest-first (`S06`, `S05`, ...,
+`S01` across all requested capacities) with single-threaded HiGHS and BLAS per
+worker. Outputs are reassembled in canonical capacity and policy order, so
+parallel runs match sequential outputs and row ordering. `--small` (and any run
+with `n_skus <= 6` and `weeks <= 4` when `--workers` is unset) defaults to
+`workers=1` to avoid process-spawn memory overhead inside the 1 GiB guest demo
+container.
+
+With `--relax-future`, rolling policies (`S05`, `S06`) still commit strictly
+validated whole-carton, area-exclusive week-0 placements while approximating
+provisional future weeks $t \ge 1$ continuously, greatly reducing branch-and-bound
+time on multi-week windows. The flag is recorded as `relax_future` in
+`run_manifest.json`.
+
+The default horizon is four weeks for S05/S06 (shrinks at end of replay).
+Synthetic datasets are generated once per study. Root
+comparison/inventory/flow/weekly files refer to 100% (or the single requested
+capacity); `sensitivity.csv` contains all policy-capacity totals and
+`sensitivity_diagnostics.csv` all solve records. Input capacity CSV holds base
+capacity; auto minutes are scaled by the capacity percent in sensitivity. Full
+inputs are provided for replication. Runtime and solver incumbents can vary by
+hardware and package version.
 
 ## Interpretation
 
