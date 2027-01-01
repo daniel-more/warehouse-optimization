@@ -4,7 +4,7 @@ A multi-period optimization framework for inventory placement and regional deman
 
 The framework uses **Python, Pyomo and HiGHS**, with a rolling-horizon planning approach that updates decisions as forecasts and inventory positions evolve. All data, costs, infrastructure and results are synthetic and illustrative.
 
-**Current release:** V0.7.0 — six matched allocation policies, automation throughput sensitivity, and optional password-protected guest experiments. The optimization engine remains V0.3. This is a single-host decision-support prototype.
+**Current release:** V0.7.0 — six matched allocation policies, automation throughput sensitivity, live-discovered read-only showcase benchmarks, and optional password-protected guest experiments. The optimization engine remains V0.3 with tightened MILP formulations. This is a single-host decision-support prototype.
 
 ## Run the dashboard, API and worker
 
@@ -13,7 +13,7 @@ cp .env.example .env
 docker compose up --build -d
 ```
 
-Open [the dashboard](http://127.0.0.1:8501) to explore synthetic reference benchmarks, inventory allocation, fulfillment and solver performance. The local dashboard defaults to read-only until operator credentials are configured. Configure both an API key and a dashboard password (at least 12 characters) in the local .env file to enable live operator workflows. [Swagger UI](http://127.0.0.1:8000/docs) remains available for direct API access. The worker runs one isolated job at a time
+Open [the dashboard](http://127.0.0.1:8501) to explore synthetic reference benchmarks, inventory allocation, fulfillment and solver performance. Reference directories under `./results` are mounted read-only into the API (`WAREHOUSE_REFERENCE_HOST_DIR`) and discovered dynamically (`WAREHOUSE_SHOWCASE_IDS=*` locally), so adding or refreshing local runs only requires clicking **Refresh data** in the sidebar—no Docker image rebuild is needed. The local dashboard defaults to read-only until operator credentials are configured. Configure both an API key and a dashboard password (at least 12 characters) in the local `.env` file to enable live operator workflows (`dynamic` replays and `strategy_study` benchmarks with 2-second auto-polling progress and immediate result views). [Swagger UI](http://127.0.0.1:8000/docs) remains available for direct API access. The worker runs one isolated job at a time
 and persists history in SQLite and a shared volume.
 
 For local Python execution, authentication, cancellation, resource controls,
@@ -24,21 +24,27 @@ The API binds to loopback; keep it private. The previous CLI and notebooks remai
 
 Six placement policies (manual, greedy, myopic area/network and rolling
 area/network), identical synthetic inputs, and a common dispatch LP.
-The bundled 30-SKU, 12-week benchmark varies automated throughput at
-80%, 100% and 120%. The dynamic placement MILP uses tightened per-arc Big-M
-bounds, active-only exclusivity cliques, and validated heuristic MIP warm
-starts; the strategy study runs policy-capacity combinations in parallel across
-CPU cores and supports custom dimensions (`--skus`, `--weeks`), `--mip-gap`,
-`--workers`, and optional first-stage integer lookahead (`--relax-future`).
+The bundled 30-SKU, 12-week benchmark (`results/strategy_study/`) varies automated
+throughput at 80%, 100% and 120% under a 30-second solve budget, 3% target MIP gap,
+and first-stage integer lookahead (`--relax-future`). The dynamic placement MILP
+uses tightened per-arc Big-M bounds, active-only exclusivity cliques, and validated
+heuristic MIP warm starts; the strategy study runs policy-capacity combinations in
+parallel across CPU cores and supports custom dimensions (`--skus`, `--weeks`),
+`--mip-gap`, `--workers`, and `--relax-future`.
 See [strategy study and guest deployment](docs/STRATEGY_STUDY.md).
-The optional guest page runs a bounded 6-SKU, 4-week experiment without
-access to private jobs. Existing V0.3 replay/CLI and V0.6 HTTPS remain available.
+The optional guest page runs a bounded 6-SKU, 4-week experiment with 2-second
+auto-polling and immediate 4-tab exploration without access to private jobs.
+Existing V0.3 replay/CLI and V0.6 HTTPS remain available.
 
 ## Optional public portfolio deployment
 
-V0.6 adds a separate reference-only API and read-only dashboard, on an isolated
-Docker bridge without a job volume or credentials. The private stack remains
-available via SSH tunnel. Guest execution is disabled until a separate password is configured. To start both stacks locally:
+V0.6/V0.7 adds a separate reference-only API and read-only dashboard on an isolated
+Docker bridge without a job volume or credentials. The public API mounts the host
+reference directory read-only (`./results:/app/reference:ro`) and serves only
+curated showcase IDs (`WAREHOUSE_PUBLIC_SHOWCASE_IDS` or `showcase.json`), so
+updating showcase datasets does not require rebuilding images. The private stack
+remains available via SSH tunnel. Guest execution is disabled until a separate
+password is configured. To start both stacks locally:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.public.yml build api
@@ -105,7 +111,7 @@ python -m warehouse_optimizer.strategy_study --capacity 80 100 120 --time-limit 
 python -m warehouse_optimizer.strategy_study --skus 100 --weeks 12 --capacity 80 100 120 --time-limit 30 --relax-future --output results/my_study_100
 ```
 
-The included reference results in `results/dynamic_demo/` and `results/dynamic_small/` are reproducible examples; write experimental runs to separate directories. Solver timing and time-limited incumbent quality can vary by machine and solver version.
+The included reference showcase results in `results/dynamic_demo/`, `results/dynamic_small/`, and `results/strategy_study/` are reproducible examples; write experimental runs to separate directories (local Compose setups auto-discover new folders under `results/` after clicking **Refresh data** in the dashboard). Solver timing and time-limited incumbent quality can vary by machine and solver version.
 
 Open the notebooks:
 
@@ -117,17 +123,17 @@ For a lightweight installation without the notebook stack, install only `python 
 
 ## Reference dynamic experiment
 
-30 SKUs, 3 DCs, 5 destination regions, 12 weeks, seed 42, 26,406 realized units of demand. The planning solve budget is two seconds per weekly optimization, with a 3% target MILP gap.
+30 SKUs, 3 DCs, 5 destination regions, 12 weeks, seed 42, 26,406 realized units of demand (`configs/dynamic_demo.json`, `results/dynamic_demo/`). The planning solve budget is 10 seconds per weekly optimization, with a 3% target MILP gap and first-stage integer lookahead (`relax_future: true`, keeping week-0 placements exact and relaxing forecast weeks $t \ge 1$).
 
 | Policy | Direct cost | Shortage penalty | Total objective | Fill rate |
 |---|---:|---:|---:|---:|
 | Greedy | $44,732 | $28,599 | $73,331 | 90.73% |
-| One-week MILP | $41,380 | $15,338 | $56,718 | 95.72% |
-| Four-week MILP | $40,028 | $27,472 | $67,501 | 92.25% |
+| One-week MILP | $41,353 | $15,163 | $56,516 | 95.73% |
+| Four-week MILP (`relax_future`) | $41,119 | $16,945 | $58,064 | 95.23% |
 
-The one-week policy reduces modeled objective cost by 22.7% relative to greedy; the four-week policy reduces it by 8.0%. The four-week policy has lower direct cost but worse service than the one-week policy. Its mean recorded planning optimality gap was 20.4% versus 1.8% for the one-week policy. This illustrates the importance of measuring both solution quality and realized operational outcomes. These results are illustrative, not estimates of actual business savings.
+All 24 weekly MILP planning solves (12 one-week + 12 four-week) reach the 3% gap tolerance without hitting the time limit (mean reported gaps 2.25% and 1.79%, respectively). The one-week policy reduces modeled objective cost by 22.9% relative to greedy (+5.0 percentage points fill rate); the four-week policy reduces it by 20.8% (+4.5 percentage points) and achieves the lowest direct operating cost ($41,119), while trailing slightly on realized shortages (1,259 vs 1,127 unmet units) under deterministic forecast errors and saturated storage. These results are illustrative, not estimates of actual business savings.
 
-See [dashboard guide](docs/DASHBOARD.md) for navigation and operator workflows. See [the technical evaluation](docs/TECHNICAL_EVALUATION.md) for solver diagnostics and interpretation, and [model evolution](docs/MODEL_EVOLUTION.md) for the earlier reference benchmarks.
+See [dashboard guide](docs/DASHBOARD.md) for navigation and operator workflows, [strategy study](docs/STRATEGY_STUDY.md) for the matched six-policy comparison, [the technical evaluation](docs/TECHNICAL_EVALUATION.md) for the earlier V0.3 2-second unrelaxed diagnostic baseline, and [model evolution](docs/MODEL_EVOLUTION.md) for earlier reference benchmarks.
 
 ## Mathematical model
 
@@ -145,23 +151,21 @@ The complete formulation, parameters and operational interpretation are in [05 �
 
 | Notebook | Focus |
 |---|---|
-| [00 — LP fundamentals](notebooks/00_optimization_fundamentals_pyomo.ipynb) | LP formulation, geometry, simplex, duality, sensitivity, transportation |
-| [00b — MILP fundamentals](notebooks/00b_milp_fundamentals_pyomo.ipynb) | Integer domains, branch-and-bound, LP relaxation, tight Big-M |
 | [01 — Data generation](notebooks/01_data_generation.ipynb) | Synthetic inputs and validation |
 | [02 — Baseline allocation](notebooks/02_baseline_allocation.ipynb) | Manual, ABC and greedy policies |
 | [03 — Core optimization](notebooks/03_core_optimization.ipynb) | Independent DC MILP, diagnostics and validation |
 | [04 — Network allocation](notebooks/04_network_allocation.ipynb) | Joint inventory allocation and regional fulfillment |
 | [05 — Rolling horizon](notebooks/05_rolling_horizon.ipynb) | Stateful planning, actual dispatch and policy replay |
 
-The fundamentals notebooks include separate exercise solutions. The implementation notebooks import the same package used by the batch pipeline.
+The implementation notebooks import the same package used by the batch pipeline.
 
 ## Repository layout
 
 ```text
 configs/                 Reproducible scenario configuration
 docs/                    Model formulation, evolution and evaluation
-notebooks/               Fundamentals and executable model walkthroughs
-results/                 Synthetic reference runs
+notebooks/               Executable model walkthroughs
+results/                 Curated synthetic showcase runs (dynamic_small, dynamic_demo, strategy_study)
 src/warehouse_optimizer/
     dynamic_data.py       Scenario and forecast vintages
     inventory_state.py    State transition and independent validation
@@ -172,14 +176,19 @@ src/warehouse_optimizer/
     dynamic_pipeline.py   Batch I/O and run manifest
     network.py            Single-period network formulation
     optimization.py       Independent DC formulation
-src/warehouse_app/        REST API, durable queue, result service and worker
-tests/                    Feasibility, accounting and application tests
-src/warehouse_dashboard/  Streamlit dashboard and REST client
+src/warehouse_app/        REST API, dynamic catalog, durable queue, result service and worker
+tests/                    Feasibility, accounting, catalog, formatting and UI tests
+src/warehouse_dashboard/
+    app.py                Streamlit navigation, operator auth and auto-polling job runner
+    client.py             REST client, Dataset and in-memory MemoryDataset adapter
+    views.py              Overview, network, inventory and solver-diagnostics views
+    strategy_views.py     Matched six-policy wrapper and 4-tab guest experiment UI
+    formatting.py         Table preparation, number rounding and chart color palette
 Dockerfile                API and optimization worker image
 Dockerfile.dashboard      Lightweight dashboard image
 docker-compose.yml        Private API + worker + dashboard deployment
 docker-compose.public.yml Isolated public demo overlay
-Dockerfile.public         Reference-only API image
+Dockerfile.public         Reference-only API image (mounts host showcase read-only)
 deploy/nginx/             ACME bootstrap and HTTPS proxy templates
 scripts/setup_https.sh    Host HTTPS configuration
 scripts/check_public.sh   External smoke checks

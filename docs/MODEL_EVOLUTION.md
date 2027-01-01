@@ -17,7 +17,7 @@ Reference: 100 distinct SKUs, three DCs, 300 SKU/DC combinations, seed 42, 8-sec
 
 The selected MILP plan lowers picking expense by 3.90% and objective by 2.46% relative to greedy at equal modeled service. The manual-only reference has markedly lower service.
 
-A separate single-DC smoke test with 1,000 SKUs produced 5,752 variables and 7,710 constraints, model build time 0.168 seconds, solve time 2.122 seconds, and reported gap approximately 0.00026%. This is a single synthetic run, not a scalability guarantee. See `results/benchmark_1000/`.
+A separate single-DC smoke test with 1,000 SKUs produced 5,752 variables and 7,710 constraints, model build time 0.168 seconds, solve time 2.122 seconds, and reported gap approximately 0.00026%. This is a single synthetic run, not a scalability guarantee. Reproduce with `configs/benchmark_1000.json` (legacy V0.1 output folders were pruned from `results/` to keep the repository focused on the three V0.7 showcase runs).
 
 ## V0.2 — Joint network allocation
 
@@ -36,10 +36,14 @@ Reference: 60 SKUs, 3 DCs, 5 regions, seed 42, 6,042 units of forecast demand.
 | Shortage penalty | $5,043.46 | $2,516.87 |
 | Penalized objective | $14,538.88 | $12,143.63 |
 
-The joint policy reduces the objective by 16.47%, improves fill rate by 3.26 percentage points, and increases direct expense by 1.38% while serving more demand. Both solver incumbents were validated, with reported gaps of 0.510% and 0.0245% respectively. See `results/network_demo/` and `notebooks/04_network_allocation.ipynb`.
+The joint policy reduces the objective by 16.47%, improves fill rate by 3.26 percentage points, and increases direct expense by 1.38% while serving more demand. Both solver incumbents were validated, with reported gaps of 0.510% and 0.0245% respectively. Reproduce with `configs/network_demo.json` and [04 — Network allocation](../notebooks/04_network_allocation.ipynb).
 
 ## V0.3 — Stateful rolling horizon
 
-Extends the joint network formulation to multi-period upstream and DC-area inventory conservation, incoming replenishment, inventory holding costs and chronological forecast vintages. The execution LP observes actual demand but cannot change committed placements. See [technical evaluation](TECHNICAL_EVALUATION.md) for the 12-week replay.
+Extends the joint network formulation to multi-period upstream and DC-area inventory conservation, incoming replenishment, inventory holding costs and chronological forecast vintages. The execution LP observes actual demand but cannot change committed placements. See [technical evaluation](TECHNICAL_EVALUATION.md) for the original V0.3 12-week diagnostic replay.
 
-Run each mode using the corresponding configuration file. Use a separate output directory for each experiment; the batch process does not provide transactional publication or locking.
+## V0.4–V0.7 — Service layer, dashboard, and six-strategy benchmark
+
+Adds the FastAPI + SQLite + singleton worker architecture, interactive Streamlit dashboard, isolated public HTTPS showcase with read-only host mounts, tightened MILP formulation with heuristic warm starts and optional LP lookahead (`--relax-future`), and parallel matched six-policy benchmarking (`S01`–`S06`) across automation throughput levels (80%, 100%, 120%). See [strategy study](STRATEGY_STUDY.md) and [dashboard guide](DASHBOARD.md).
+
+Run each mode using the corresponding configuration file. Use a separate output directory for each experiment; the batch CLI does not provide transactional publication or locking.
