@@ -6,7 +6,7 @@ A multi-period optimization framework for inventory placement and regional deman
 
 The framework uses **Python, Pyomo and HiGHS**, with a rolling-horizon planning approach that updates decisions as forecasts and inventory positions evolve. All data, costs, infrastructure and results are synthetic and illustrative.
 
-**Current release:** V0.7.0 — six matched allocation policies, automation throughput sensitivity, live-discovered read-only showcase benchmarks, and optional password-protected guest experiments. The optimization engine remains V0.3 with tightened MILP formulations. This is a single-host decision-support prototype.
+**Current release:** V0.7.0+ — six matched allocation policies, automation throughput sensitivity, live-discovered read-only showcase benchmarks, named guest invite codes, GitHub Actions CI, and an additive pure-NumPy Lagrangian decomposition engine scaling to 200,000+ SKUs. The exact V0.3 Pyomo/HiGHS MILP engine remains intact alongside the large-scale solver. This is a single-host decision-support prototype.
 
 ## Run the dashboard, API and worker
 
@@ -39,6 +39,20 @@ automated throughput (with custom random seed) using named invite codes,
 2-second auto-polling, and immediate 4-tab exploration without access to
 private jobs. Existing V0.3 replay/CLI and V0.6 HTTPS remain available.
 
+## Large-scale Lagrangian decomposition (up to 200,000 SKUs)
+
+For large catalogs where a monolithic Pyomo/HiGHS MILP cannot fit in memory, an
+additive pure-NumPy Lagrangian engine (`array_model.py`, `lagrangian.py`,
+`large_scale_study.py`) dualizes only the 12 shared DC storage and picking
+constraints (6 for fixed-placement dispatch), solving all $N$ per-SKU
+subproblems independently with exact binary area exclusivity, deflected Polyak
+multiplier updates, Volume primal averaging, strict integer feasibility repair,
+and independent accounting validation.
+
+- **Verified against exact Pyomo MILP:** Valid global lower bounds (`LB <= MILP`) and `+1.33%` primal gap on 100 SKUs (`0.28 s` vs `0.91 s` for HiGHS) with `< 1e-12` accounting agreement against V0.3 `transition`.
+- **200,000-SKU synthetic benchmarks (single-process pure NumPy):** Solves a single week of `200,000 SKUs × 3 DCs × 5 regions` in `33.1 s` (`2.14%` proven duality gap, `−43.9%` objective vs greedy, `1.45 GB` peak RSS), and completes a full 4-week, 3-policy rolling-origin replay in `~2.5 min` (`96.61%` vs `89.01%` greedy fill rate, `−26.3%` objective).
+- See [Lagrangian scaling guide](docs/LAGRANGIAN_SCALING.md) for the derivation, scaling ladder, and CLI usage.
+
 ## Optional public portfolio deployment
 
 V0.6/V0.7 adds a separate reference-only API and read-only dashboard on an isolated
@@ -46,8 +60,9 @@ Docker bridge without a job volume or credentials. The public API mounts the hos
 reference directory read-only (`./results:/app/reference:ro`) and serves only
 curated showcase IDs (`WAREHOUSE_PUBLIC_SHOWCASE_IDS` or `showcase.json`), so
 updating showcase datasets does not require rebuilding images. The private stack
-remains available via SSH tunnel. Guest execution is disabled until a separate
-password is configured. To start both stacks locally:
+remains available via SSH tunnel. Guest execution is disabled until at least one
+named invite code is issued via `warehouse_app.guest_invites` (or an optional
+shared fallback password is configured). To start both stacks locally:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.public.yml build api
@@ -112,6 +127,7 @@ python -m warehouse_optimizer --config configs/dynamic_small.json --output resul
 python -m warehouse_optimizer --config configs/dynamic_demo.json --output results/my_demo
 python -m warehouse_optimizer.strategy_study --capacity 80 100 120 --time-limit 30 --output results/my_study
 python -m warehouse_optimizer.strategy_study --skus 100 --weeks 12 --capacity 80 100 120 --time-limit 30 --relax-future --output results/my_study_100
+python -m warehouse_optimizer.large_scale_study --skus 200000 --weeks 4 --output results/my_scale_200k
 ```
 
 The included reference showcase results in `results/dynamic_demo/`, `results/dynamic_small/`, and `results/strategy_study/` are reproducible examples; write experimental runs to separate directories (local Compose setups auto-discover new folders under `results/` after clicking **Refresh data** in the dashboard). Solver timing and time-limited incumbent quality can vary by machine and solver version.
@@ -165,8 +181,9 @@ The implementation notebooks import the same package used by the batch pipeline.
 ## Repository layout
 
 ```text
+.github/workflows/ci.yml GitHub Actions CI (full pytest, Compose validation, Docker smoke tests)
 configs/                 Reproducible scenario configuration
-docs/                    Model formulation, evolution and evaluation
+docs/                    Model formulation, scaling, evolution, dashboard and deployment guides
 notebooks/               Executable model walkthroughs
 results/                 Curated synthetic showcase runs (dynamic_small, dynamic_demo, strategy_study)
 src/warehouse_optimizer/
@@ -176,11 +193,14 @@ src/warehouse_optimizer/
     rolling_horizon.py    Policy replay and state ledger
     strategies.py         Matched six-policy rules and parallel policy runner
     strategy_study.py     Capacity-sensitivity CLI and parallel study orchestration
+    array_model.py        Vectorized NumPy scenario, V0.3 bridge and validator
+    lagrangian.py         Lagrangian decomposition solver, primal repair and dualized dispatch
+    large_scale_study.py  200k-SKU CLI benchmark and compact dashboard exporter
     dynamic_pipeline.py   Batch I/O and run manifest
     network.py            Single-period network formulation
     optimization.py       Independent DC formulation
 src/warehouse_app/        REST API, dynamic catalog, durable queue, guest invite store and worker
-tests/                    Feasibility, accounting, catalog, formatting and UI tests
+tests/                    Feasibility, accounting, Lagrangian, guest, catalog, formatting and UI tests
 src/warehouse_dashboard/
     app.py                Streamlit navigation, operator auth and auto-polling job runner
     client.py             REST client, Dataset and in-memory MemoryDataset adapter
@@ -223,9 +243,9 @@ The current version assumes deterministic forecasts, known receipts, immediate a
 
 Planned extensions:
 
-- Scale beyond monolithic MILP for large catalogs (10k–200k+ SKUs) via Lagrangian / Dantzig–Wolfe capacity decomposition and vectorized array storage.
+- Extend the pure-NumPy Lagrangian decomposition solver from $H=1$ myopic placement to multi-period $H=4$ rolling lookahead at 200k+ SKUs.
+- Add discrete pick-slot constraints, non-stationary velocity-decay regimes, paid re-slotting / relocation, and multi-item order split-shipment evaluation.
 - Analyze sensitivity to service penalties, capacity and forecast errors across multiple scenarios.
-- Add inventory relocation, transfer lead times and rehandling costs.
 - Evaluate uncertainty and service-level constraints.
 - Extend the API and containerized single-host service with monitoring and production-oriented data contracts.
 - Evaluate optional Kubernetes manifests, external observability, and production security controls as requirements grow.
