@@ -79,10 +79,14 @@ def test_compose_deployment_boundary():
     a=overlay["services"]["public-api"];d=overlay["services"]["public-dashboard"]
     assert a["networks"]==["public-demo"] and d["networks"]==["public-demo","guest-demo"]
     g=overlay["services"]["guest-api"]
-    assert g["networks"]==["guest-demo"] and not g.get("ports") and not g.get("volumes")
+    assert g["networks"]==["guest-demo"] and not g.get("ports")
+    assert g.get("volumes")==["guest-data:/app/guest_data"]
+    assert "guest-data" in overlay.get("volumes",{})
+    assert all("warehouse-data" not in v for v in g.get("volumes",[]))
+    assert all("guest-data" not in v for s in base["services"].values() for v in s.get("volumes",[]))
     assert overlay["networks"]["guest-demo"]["internal"]
-    assert set(g["environment"])=={"WAREHOUSE_GUEST_PASSWORD"}
-    assert "WAREHOUSE_GUEST_PASSWORD" not in d["environment"]
+    assert set(g["environment"])=={"WAREHOUSE_GUEST_PASSWORD","WAREHOUSE_GUEST_DB"}
+    assert "WAREHOUSE_GUEST_PASSWORD" not in d["environment"] and "WAREHOUSE_GUEST_DB" not in d["environment"]
     assert all("public-demo" not in s.get("networks",[]) for s in base["services"].values())
     assert not a.get("ports") and not d.get("volumes")
     assert all(v.endswith(":ro") and "warehouse-data" not in v for v in a.get("volumes",[]))

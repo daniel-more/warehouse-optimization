@@ -56,6 +56,9 @@ services:
     init: true
     environment:
       WAREHOUSE_GUEST_PASSWORD: ${WAREHOUSE_GUEST_PASSWORD:-}
+      WAREHOUSE_GUEST_DB: /app/guest_data/invites.sqlite3
+    volumes:
+      - guest-data:/app/guest_data
     networks: [guest-demo]
     read_only: true
     tmpfs: ["/tmp:size=128m,mode=1777"]
@@ -68,6 +71,8 @@ services:
       interval: 15s
       timeout: 5s
       retries: 4
+volumes:
+  guest-data:
 networks:
   guest-demo:
     driver: bridge

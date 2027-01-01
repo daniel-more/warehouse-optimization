@@ -72,11 +72,13 @@ host directories are readable by container UID `10001` (for example,
   job, track 2-second auto-polling progress with a live tail of `execution.log`
   and cancel button, and immediately visualize completed results inline or jump
   straight into **Overview** / **Network allocation**.
-- **Guest experiments** *(public mode when `WAREHOUSE_GUEST_PASSWORD` is set)*:
-  Password-protected bounded 6-SKU, 4-week six-strategy runner at 80%, 100%, or
-  120% automated throughput with 2-second auto-polling and immediate 4-tab
-  drill-down (**Overview**, **Network & capacity**, **Inventory & demand**,
-  **Solver diagnostics**).
+- **Guest experiments** *(public mode when named invite codes or `WAREHOUSE_GUEST_PASSWORD` are configured)*:
+  Invite-code protected bounded runner for six-strategy experiments with
+  custom **SKUs (2–10)**, **Weeks (2–4)**, and **Random seed** at **100%
+  automated throughput** (3 DCs, 5 regions). Shows remaining run quota and
+  expiry, auto-polls every 2 seconds, and renders immediate 4-tab drill-down
+  (**Overview**, **Network & capacity**, **Inventory & demand**, **Solver
+  diagnostics**).
 - **Experiment history** *(private operator mode)*: Job status table with
   formatted timestamps and runtimes, manual refresh, cancel, one-click **Open in
   analytical views**, event history, inline summary, and two-experiment

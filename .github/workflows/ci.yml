@@ -101,7 +101,8 @@ jobs:
 
       - name: Verify container imports and read-only public-api mount
         run: |
-          docker run --rm warehouse-optimizer:ci python -c "import warehouse_optimizer, warehouse_app.api.main, warehouse_app.api.guest, warehouse_app.worker"
+          docker run --rm warehouse-optimizer:ci python -c "import warehouse_optimizer, warehouse_app.api.main, warehouse_app.api.guest, warehouse_app.guest_invites, warehouse_app.worker"
+          docker run --rm --read-only --tmpfs /tmp warehouse-optimizer:ci python -m warehouse_app.guest_invites --db /tmp/ci_invites.sqlite3 create --label "CI Smoke" --max-runs 3
           docker run --rm warehouse-dashboard:ci python -c "import streamlit, plotly, warehouse_dashboard.client, warehouse_dashboard.formatting, warehouse_dashboard.views, warehouse_dashboard.strategy_views"
 
           chmod -R a+rX results/
