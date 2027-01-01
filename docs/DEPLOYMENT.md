@@ -230,10 +230,21 @@ manifests and does not claim high availability.
 
 ## Validation status
 
-The API and worker were exercised in separate native Linux processes over
-HTTP using the small dynamic scenario. The automated suite also checks
-queue persistence, cancellation, timeout, interrupted-state recovery,
-legacy modes and output-path restrictions. Docker Compose YAML was
-parsed, but an actual Docker daemon and Oracle VM were not available
-during release preparation. Run the container build and smoke test on
-the target host before treating the deployment as ready.
+GitHub Actions CI (`.github/workflows/ci.yml`) runs automatically on every push
+and pull request to `main` (which is protected by required status checks):
+
+- **Tests & security boundaries (Python 3.12):** enforces `.env` is untracked
+  and runs the full `pytest` suite across all 10 test modules (core, network,
+  dynamic MILP, six-strategy benchmark, Lagrangian decomposition, catalog/jobs,
+  named guest invite codes, dashboard formatting, Streamlit `AppTest`, and
+  public deployment boundaries).
+- **Docker Compose & container smoke checks:** validates both
+  `docker-compose.yml` and `docker-compose.public.yml`, builds all three images
+  (`Dockerfile`, `Dockerfile.dashboard`, `Dockerfile.public`), verifies module
+  imports and the read-only `guest_invites` CLI, and boots a hardened read-only
+  `public-api` container against `./results:/app/reference:ro` to verify
+  `/health`, `/api/v1/references`, and `404` on `/api/v1/jobs`.
+
+When deploying to an ARM64 Oracle Cloud VM, build images natively on the target
+host and run the smoke checks (`docker compose ps`, `scripts/check_public.sh`)
+before treating the deployment as ready.

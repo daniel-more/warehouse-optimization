@@ -88,7 +88,9 @@ Select any discovered reference benchmark from the sidebar (by default
 `Six-strategy matched benchmark`, `12-week network benchmark`, and `4-week small
 benchmark`, plus any local runs under `results/` when `WAREHOUSE_SHOWCASE_IDS=*`),
 or switch to a completed live job after operator sign-in. Click **Refresh data**
-in the sidebar to pick up newly written local scenario folders or completed runs.
+in the sidebar to pick up newly written local scenario folders (including
+compact `large_scale_study` runs, which render **Overview** and **Solver
+diagnostics** without multi-GB per-SKU ledgers) or completed jobs.
 Legacy independent and network runs can be viewed in summary/history and
 downloaded, while dynamic-only charts require dynamic or strategy-study tables.
 

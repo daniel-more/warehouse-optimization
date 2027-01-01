@@ -42,8 +42,12 @@ The joint policy reduces the objective by 16.47%, improves fill rate by 3.26 per
 
 Extends the joint network formulation to multi-period upstream and DC-area inventory conservation, incoming replenishment, inventory holding costs and chronological forecast vintages. The execution LP observes actual demand but cannot change committed placements. See [technical evaluation](TECHNICAL_EVALUATION.md) for the original V0.3 12-week diagnostic replay.
 
-## V0.4–V0.7 — Service layer, dashboard, and six-strategy benchmark
+## V0.4–V0.7 — Service layer, dashboard, six-strategy benchmark, and CI
 
-Adds the FastAPI + SQLite + singleton worker architecture, interactive Streamlit dashboard, isolated public HTTPS showcase with read-only host mounts, tightened MILP formulation with heuristic warm starts and optional LP lookahead (`--relax-future`), and parallel matched six-policy benchmarking (`S01`–`S06`) across automation throughput levels (80%, 100%, 120%). See [strategy study](STRATEGY_STUDY.md) and [dashboard guide](DASHBOARD.md).
+Adds the FastAPI + SQLite + singleton worker architecture, interactive Streamlit dashboard, isolated public HTTPS showcase with read-only host mounts, named guest invite codes for bounded 2–10 SKU interactive runs, GitHub Actions CI with container smoke tests, tightened MILP formulation with heuristic warm starts and optional LP lookahead (`--relax-future`), and parallel matched six-policy benchmarking (`S01`–`S06`) across automation throughput levels (80%, 100%, 120%). See [strategy study](STRATEGY_STUDY.md) and [dashboard guide](DASHBOARD.md).
+
+## Large-scale Lagrangian decomposition (pure NumPy, up to 200k+ SKUs)
+
+Adds a vectorized NumPy scenario representation (`array_model.py`), Lagrangian capacity decomposition (`lagrangian.py`) dualizing the 12 shared DC storage and picking constraints with exact per-SKU area exclusivity and primal feasibility repair, and a compact large-scale CLI (`large_scale_study.py`) verified directly against the untouched V0.3 Pyomo MILP. Solves single-week 200,000-SKU instances in ~33 seconds (2.14% proven duality gap) and 4-week rolling replays in ~2.5 minutes. See [Lagrangian scaling](LAGRANGIAN_SCALING.md).
 
 Run each mode using the corresponding configuration file. Use a separate output directory for each experiment; the batch CLI does not provide transactional publication or locking.

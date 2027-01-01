@@ -211,9 +211,10 @@ health, GET and POST denial of job paths, and absence of Swagger.
 In an incognito browser, verify all five public demo pages (`Overview`,
 `Network allocation`, `Inventory dynamics`, `Solver diagnostics`, `Scenario
 configuration`), charts, filters, download and preview configuration (plus
-`Guest experiments` if `WAREHOUSE_GUEST_PASSWORD` is configured). There should
-be no live-submit, operator-sign-in or experiment-history option. A WebSocket
-connection should upgrade (101 in the browser developer tools).
+`Guest experiments` if named invite codes or `WAREHOUSE_GUEST_PASSWORD` are
+configured). There should be no live-submit, operator-sign-in or
+experiment-history option. A WebSocket connection should upgrade (101 in the
+browser developer tools).
 From a machine outside the VM, confirm 8000/8501/8502 cannot connect;
 for example use `nc -vz -w 3 VM_PUBLIC_IP 8000` and repeat for 8501/8502.
 
@@ -240,7 +241,7 @@ Review demo artifacts before sharing; all supplied files are synthetic.
 
 Stop public services without removing private services or the shared data:
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.public.yml stop public-dashboard public-api
+docker compose -f docker-compose.yml -f docker-compose.public.yml stop public-dashboard public-api guest-api
 sudo mv /etc/nginx/conf.d/warehouse-optimization.conf /etc/nginx/warehouse-optimization.disabled
 sudo nginx -t && sudo systemctl reload nginx
 ```
