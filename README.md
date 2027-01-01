@@ -1,5 +1,7 @@
 # Dynamic Warehouse Inventory Placement Optimization
 
+[![CI](https://github.com/daniel-more/warehouse-optimization/actions/workflows/ci.yml/badge.svg)](https://github.com/daniel-more/warehouse-optimization/actions/workflows/ci.yml)
+
 A multi-period optimization framework for inventory placement and regional demand fulfillment across a distribution center network. The project jointly optimizes warehouse allocation, manual versus automated picking-area selection, and fulfillment decisions under inventory, storage, throughput, and transportation cost constraints.
 
 The framework uses **Python, Pyomo and HiGHS**, with a rolling-horizon planning approach that updates decisions as forecasts and inventory positions evolve. All data, costs, infrastructure and results are synthetic and illustrative.
