@@ -153,28 +153,62 @@ Key operational drivers on this synthetic benchmark:
 ## Guest execution and deployment
 
 The existing public URL remains readable without authentication. Guest
-experiments are a separate page with an optional password, not access to
-the private operator portal. Set a distinct 16+ character
-`WAREHOUSE_GUEST_PASSWORD` in the VM's existing `.env`; blank disables guest
-execution. Keep `.env` private. Use a strong random password and communicate
-it privately. Guest API has no host port, no private data mounts, no private
-credentials. It runs only fixed six-policy small experiments; capacity
-must be 80/100/120. Completed guest runs return the full multi-table payload
+experiments are a separate page protected by **named invite codes** (or an
+optional legacy shared password), with zero access to the private operator
+portal, job database, or `warehouse-data` volume.
+
+### Named invite codes (recommended)
+
+Invite codes are stored as salted PBKDF2-HMAC-SHA256 hashes (never plaintext)
+in an isolated SQLite database (`WAREHOUSE_GUEST_DB`, mounted on the dedicated
+`guest-data` volume inside `guest-api`). Guest execution stays **disabled by
+default** until at least one active invite exists (or `WAREHOUSE_GUEST_PASSWORD`
+is set). Creating, extending, or revoking an invite takes effect immediately
+with no container restart:
+
+```bash
+# Issue a named invite code (prints the code once; default 10 runs, 14-day expiry)
+docker compose -f docker-compose.yml -f docker-compose.public.yml exec guest-api \
+  python -m warehouse_app.guest_invites create --label "External Review A" --max-runs 10 --expires-days 14
+
+# List active invites (add --all to include expired/exhausted/revoked)
+docker compose -f docker-compose.yml -f docker-compose.public.yml exec guest-api \
+  python -m warehouse_app.guest_invites list --all
+
+# Top up runs or extend expiry without issuing a new code
+docker compose -f docker-compose.yml -f docker-compose.public.yml exec guest-api \
+  python -m warehouse_app.guest_invites extend inv_a1b2c3d4 --add-runs 5 --expires-days 14
+
+# Immediately revoke an invite (invalidates active sessions right away)
+docker compose -f docker-compose.yml -f docker-compose.public.yml exec guest-api \
+  python -m warehouse_app.guest_invites revoke inv_a1b2c3d4
+```
+
+An optional 16+ character `WAREHOUSE_GUEST_PASSWORD` in `.env` remains supported
+as a shared fallback; leave it blank to rely exclusively on named invite codes.
+
+### Bounds and resource controls
+
+`guest-api` has no host port, no private data mounts, and no private credentials.
+Invited guests can customize **SKUs (`2`–`10`)**, **Weeks (`2`–`4`)**, and
+**Random seed** at fixed **100% automated throughput** (3 DCs, 5 regions, all
+six policies `S01`–`S06`, single worker `--workers 1`, `--relax-future`, 2-second
+per-week solver limit). Completed runs return the full multi-table payload
 (`comparison`, `weekly`, `inventory`, `flows`, `utilization`, `shortages`,
-`solver_diagnostics`) in memory; the UI auto-polls every 2 seconds while
-running and immediately renders 4 analytical tabs (**Overview**, **Network &
-capacity**, **Inventory & demand**, **Solver diagnostics**) without persisting
-files to disk. A server-side token is scoped to one session's latest
-job, expires after two hours, and is revoked at logout. There is one running
-guest job globally, 30 seconds between starts per session, ten starts per
-hour globally, five failed login attempts per minute, and a 150-second
-subprocess timeout. These are in-memory limits: restarting the guest service
-clears sessions, counters and results. No guest history is retained. Guest
+`solver_diagnostics`) in memory; the UI displays remaining quota/expiry,
+auto-polls every 2 seconds while running, and immediately renders 4 analytical
+tabs (**Overview**, **Network & capacity**, **Inventory & demand**, **Solver
+diagnostics**) without persisting run files to disk.
+
+A server-side bearer token is scoped to one session's latest job, expires after
+two hours, and is revoked at logout or immediately upon invite revocation/expiry.
+Safety limits: one running guest job globally, 30 seconds between starts per
+session, ten starts per hour globally, per-invite run quota enforcement, five
+failed login attempts per minute, and a 150-second subprocess timeout. Guest
 subprocess CPU is capped at 0.75 cores and guest container RAM at 1 GiB.
 Private and guest workers may contend for CPU; avoid private solves during
-an invited demo. This is a bounded shared-password portfolio demo, not a
-multi-tenant production identity system. Nginx remains the only internet
-listener for the application; existing HTTPS setup is unchanged.
+an invited demo. Nginx remains the only internet listener for the application;
+existing HTTPS setup is unchanged.
 
 ### Upgrade and VM showcase management (Mac then Oracle VM)
 

@@ -34,9 +34,10 @@ heuristic MIP warm starts; the strategy study runs policy-capacity combinations 
 parallel across CPU cores and supports custom dimensions (`--skus`, `--weeks`),
 `--mip-gap`, `--workers`, and `--relax-future`.
 See [strategy study and guest deployment](docs/STRATEGY_STUDY.md).
-The optional guest page runs a bounded 6-SKU, 4-week experiment with 2-second
-auto-polling and immediate 4-tab exploration without access to private jobs.
-Existing V0.3 replay/CLI and V0.6 HTTPS remain available.
+The optional guest page runs bounded 2–10 SKU, 2–4 week experiments at 100%
+automated throughput (with custom random seed) using named invite codes,
+2-second auto-polling, and immediate 4-tab exploration without access to
+private jobs. Existing V0.3 replay/CLI and V0.6 HTTPS remain available.
 
 ## Optional public portfolio deployment
 
@@ -178,7 +179,7 @@ src/warehouse_optimizer/
     dynamic_pipeline.py   Batch I/O and run manifest
     network.py            Single-period network formulation
     optimization.py       Independent DC formulation
-src/warehouse_app/        REST API, dynamic catalog, durable queue, result service and worker
+src/warehouse_app/        REST API, dynamic catalog, durable queue, guest invite store and worker
 tests/                    Feasibility, accounting, catalog, formatting and UI tests
 src/warehouse_dashboard/
     app.py                Streamlit navigation, operator auth and auto-polling job runner

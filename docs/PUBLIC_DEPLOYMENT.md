@@ -24,8 +24,10 @@ flowchart LR
 ```
 
 The public containers have their own Docker bridge, no live-job storage mounts
-(`warehouse-data` is never attached), and no private API credentials. The
-reference image (`Dockerfile.public`) contains only the catalog modules and
+(`warehouse-data` is never attached), and no private API credentials. When
+enabled, `guest-api` uses its own isolated `guest-data` volume solely for
+hashed invite codes (`invites.sqlite3`) on the internal `guest-demo` bridge.
+The reference image (`Dockerfile.public`) contains only the catalog modules and
 their lightweight dependencies—no optimizer, worker, or job API. Curated
 synthetic benchmark folders are mounted read-only from the host
 (`${WAREHOUSE_PUBLIC_REFERENCE_DIR:-./results}:/app/reference:ro`) and filtered
