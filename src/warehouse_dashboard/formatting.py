@@ -22,6 +22,7 @@ POLICY_LABELS = {
     "S04_myopic_network": "S04 Myopic network",
     "S05_rolling_area": "S05 Rolling area",
     "S06_rolling_network": "S06 Rolling network",
+    "L04_lagrangian_network": "L04 Lagrangian network",
     "greedy": "Greedy",
     "myopic": "Myopic (H=1)",
     "manual": "Manual",

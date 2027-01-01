@@ -141,6 +141,8 @@ An optional first-stage integer mode (`relax_future=True`, CLI `--relax-future`)
 
 This separates planning decisions from actual-demand execution and prevents future demand leakage. Policy comparisons use identical realized demand and receipts.
 
+For large catalogs (10k–200k+ SKUs) where a monolithic Pyomo MILP is impractical, an additive pure-NumPy Lagrangian decomposition engine dualizes Constraints 4 and 5 (the only cross-SKU coupling constraints) and solves all $N$ per-SKU subproblems independently with exact area exclusivity and primal feasibility repair; see [Lagrangian scaling](LAGRANGIAN_SCALING.md).
+
 ## Modeling assumptions
 
 - Deterministic forecast vintages and known scheduled receipts.
