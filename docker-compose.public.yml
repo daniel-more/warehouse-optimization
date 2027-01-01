@@ -7,6 +7,10 @@ services:
     image: warehouse-reference:0.7
     restart: unless-stopped
     init: true
+    environment:
+      WAREHOUSE_SHOWCASE_IDS: ${WAREHOUSE_PUBLIC_SHOWCASE_IDS:-dynamic_demo,dynamic_small,strategy_study}
+    volumes:
+      - ${WAREHOUSE_PUBLIC_REFERENCE_DIR:-./results}:/app/reference:ro
     networks: [public-demo]
     read_only: true
     tmpfs: [/tmp]

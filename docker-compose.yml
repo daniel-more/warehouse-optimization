@@ -20,6 +20,17 @@ services:
   api:
     <<: *app
     build: .
+    environment:
+      WAREHOUSE_DATA_DIR: /app/storage
+      WAREHOUSE_API_KEY: ${WAREHOUSE_API_KEY:-}
+      WAREHOUSE_MAX_ACTIVE: ${WAREHOUSE_MAX_ACTIVE:-8}
+      WAREHOUSE_MAX_HISTORY: ${WAREHOUSE_MAX_HISTORY:-200}
+      WAREHOUSE_JOB_TIMEOUT: ${WAREHOUSE_JOB_TIMEOUT:-1800}
+      WAREHOUSE_POLL_SECONDS: "0.5"
+      WAREHOUSE_SHOWCASE_IDS: ${WAREHOUSE_SHOWCASE_IDS:-*}
+    volumes:
+      - warehouse-data:/app/storage
+      - ${WAREHOUSE_REFERENCE_HOST_DIR:-./results}:/app/reference:ro
     ports:
       - "127.0.0.1:${WAREHOUSE_PORT:-8000}:8000"
     mem_limit: 512m

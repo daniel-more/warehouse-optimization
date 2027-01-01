@@ -94,6 +94,10 @@ class Client:
         return self.request(f"/api/v1/jobs/{quote(id,safe='')}/events",
                             protected=True)
 
+    def progress(self, id):
+        return self.request(f"/api/v1/jobs/{quote(id,safe='')}/progress",
+                            protected=True)
+
     def files(self, id):
         return self.request(f"/api/v1/jobs/{quote(id,safe='')}/files",
                             protected=True)
@@ -128,3 +132,25 @@ class Dataset:
             return pd.read_csv(io.BytesIO(self.bytes(filename)))
         except pd.errors.EmptyDataError:
             return pd.DataFrame()
+
+
+@dataclass(frozen=True)
+class MemoryDataset:
+    """In-memory Dataset adapter for guest results (same interface as Dataset)."""
+    id: str
+    name: str
+    config: dict
+    tables: dict
+    kind: str = "guest"
+
+    @property
+    def files(self):
+        return tuple(sorted(self.tables))
+
+    def table(self, filename):
+        return self.tables.get(filename)
+
+    def bytes(self, filename):
+        if filename not in self.tables:
+            raise ValueError("File not in experiment")
+        return self.tables[filename].to_csv(index=False).encode("utf-8")

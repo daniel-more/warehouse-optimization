@@ -11,6 +11,21 @@ from .metrics import evaluate,utilization
 
 def run(config,output):
     mode=config.get("mode","independent")
+    if mode=="strategy_study":
+        from .strategy_study import run_study
+        allowed={"mode","n_skus","weeks","seed","capacities","time_limit","mip_gap","relax_future"}
+        if set(config)-allowed:raise ValueError(f"Unknown config: {set(config)-allowed}")
+        output=Path(output)
+        run_study(output,
+                  n_skus=config.get("n_skus",30),
+                  weeks=config.get("weeks",12),
+                  seed=config.get("seed",42),
+                  capacities=tuple(config.get("capacities",(80,100,120))),
+                  time_limit=config.get("time_limit",2.),
+                  mip_gap=config.get("mip_gap",.05),
+                  workers=1,
+                  relax_future=bool(config.get("relax_future",False)))
+        return pd.read_csv(output/"comparison.csv"),pd.read_csv(output/"solver_diagnostics.csv")
     if mode=="dynamic":
         from .dynamic_pipeline import run_dynamic
         return run_dynamic(config,output)

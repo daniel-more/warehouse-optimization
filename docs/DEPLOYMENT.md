@@ -1,9 +1,10 @@
-# V0.6 — Containerized optimization service and dashboard
+# V0.6/V0.7 — Containerized optimization service and dashboard
 
-The V0.4 API wraps the existing V0.3 engine with FastAPI, SQLite and a separate
-single-host worker. The optimization formulas, input generators, CLI and
-reference results remain unchanged. The application can run without cloud
-services. Docker Compose is the first deployment target; Kubernetes is a
+The API wraps the optimization engine (`dynamic`, `strategy_study`, and legacy
+`independent`/`network` modes) with FastAPI, SQLite, a dynamic read-only
+reference catalog, and a separate single-host worker. The CLI and notebooks
+remain available alongside the HTTP service. The application can run without
+cloud services. Docker Compose is the first deployment target; Kubernetes is a
 future deployment option, not a requirement.
 
 For the optional isolated public demo, see [Public HTTPS deployment](PUBLIC_DEPLOYMENT.md). Do not reverse-proxy the private dashboard or API.
@@ -28,10 +29,13 @@ docker compose down
 
 The named volume `warehouse-data` persists SQLite and job files. Do not use
 `docker compose down -v` unless you intend to delete the entire history.
-This architecture assumes a local shared filesystem and a single host.
-All containers run as UID 10001; an alternative bind mount must be
-writable by that UID. CPU and memory budgets are initial limits, not
-measured sizing guarantees.
+The `api` container also mounts `${WAREHOUSE_REFERENCE_HOST_DIR:-./results}:/app/reference:ro`
+read-only so reference benchmarks are discovered dynamically without rebuilding
+images. This architecture assumes a local shared filesystem and a single host.
+All containers run as UID 10001; an alternative writable data mount must be
+writable by that UID, and the read-only host reference directory must be
+readable/traversable by UID 10001 (`chmod -R a+rX results/`). CPU and memory
+budgets are initial limits, not measured sizing guarantees.
 
 ## Run locally without Docker (Linux/macOS)
 
@@ -61,7 +65,7 @@ running them from different working directories.
 
 ## First API experiment
 
-In Swagger, submit `POST /api/v1/jobs` with:
+In Swagger, submit `POST /api/v1/jobs` with a `dynamic` or `strategy_study` configuration (legacy `independent` and `network` modes are also accepted):
 
 ```json
 {
@@ -77,22 +81,25 @@ In Swagger, submit `POST /api/v1/jobs` with:
     "time_limit": 2,
     "mip_gap": 0.02,
     "exclusive": true,
+    "relax_future": false,
     "zone_holding": 0.06,
     "upstream_holding": 0.02
   }
 }
 ```
 
-The response has HTTP 202 and the UUID of the queued job. Poll
-`GET /api/v1/jobs/{id}` until terminal status, then request results.
+Or submit a matched six-strategy study (`mode: "strategy_study"`, `capacities: [80, 100, 120]`, `relax_future: true` by default). The response has HTTP 202 and the UUID of the queued job. Poll `GET /api/v1/jobs/{id}` or `GET /api/v1/jobs/{id}/progress` until terminal status, then request results.
 
 | Method | Path (under /api/v1) | Purpose |
 |---|---|---|
-| GET | /scenarios | Predefined scenario configurations |
+| GET | /scenarios | Predefined scenario configurations (`strategy_study`, `dynamic`, `network`, `independent`) |
 | GET | /scenarios/{id} | Specific configuration |
+| GET | /references | Dynamically discovered synthetic reference benchmarks (filtered by `WAREHOUSE_SHOWCASE_IDS` / `showcase.json`) |
+| GET | /references/{id}/files/{filename} | Download allowlisted file from a reference benchmark |
 | POST | /jobs | Submit asynchronous job (202) |
 | GET | /jobs | Paginated history (limit, offset) |
 | GET | /jobs/{id} | State, config and runtime |
+| GET | /jobs/{id}/progress | Live status, elapsed runtime, cancellation flag and last 12 lines of `execution.log` |
 | GET | /jobs/{id}/events | Durable transition history |
 | POST | /jobs/{id}/cancel | Cancel queued job or request active cancellation |
 | GET | /jobs/{id}/results | Comparison KPIs, JSON |
@@ -146,7 +153,7 @@ app_data/                 (or /app/storage in containers)
   worker.heartbeat
   runs/<uuid>/
     config.json
-    execution.log          operator-readable, not exposed over HTTP
+    execution.log          operator-readable (last 12 lines via protected /jobs/{id}/progress)
     staging/               incomplete or failed outputs
     results/               validated outputs for successful jobs
 ```
@@ -159,13 +166,18 @@ solver progress.
 
 | Environment variable | Default | Purpose |
 |---|---|---|
-| WAREHOUSE_DATA_DIR | app_data | Local state directory |
-| WAREHOUSE_API_KEY | empty | Optional X-API-Key for all job endpoints |
+| WAREHOUSE_DATA_DIR | app_data | Local state directory (`/app/storage` in Compose) |
+| WAREHOUSE_REFERENCE_DIR | results | Directory scanned for synthetic reference benchmarks (`/app/reference` in Compose) |
+| WAREHOUSE_REFERENCE_HOST_DIR | ./results | Host directory bind-mounted read-only into `api` at `/app/reference` |
+| WAREHOUSE_SHOWCASE_IDS | unset (`*` in Compose) | `*` to discover all valid runs, comma-separated IDs to filter, or unset to fall back to `showcase.json`/all |
+| WAREHOUSE_API_KEY | empty | Optional `X-API-Key` for all job endpoints |
+| WAREHOUSE_DASHBOARD_PASSWORD | empty | Separate operator sign-in password (≥ 12 chars) for private dashboard |
+| WAREHOUSE_DASHBOARD_PORT | 8501 | Compose loopback port for private dashboard |
 | WAREHOUSE_MAX_ACTIVE | 8 | Maximum queued + running jobs |
 | WAREHOUSE_MAX_HISTORY | 200 | Maximum retained job records |
 | WAREHOUSE_JOB_TIMEOUT | 1800 | Whole-job wall-clock seconds |
 | WAREHOUSE_POLL_SECONDS | 0.5 | Worker polling interval |
-| WAREHOUSE_PORT | 8000 | Compose loopback port |
+| WAREHOUSE_PORT | 8000 | Compose loopback port for private API |
 
 Keep the service local or use an SSH tunnel until HTTPS and authentication
 are configured. Set a strong API key via the environment before any

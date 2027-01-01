@@ -31,6 +31,7 @@ class DynamicConfig(NetworkConfig):
         default_factory=lambda: [1, 4], min_length=1, max_length=4)
     zone_holding: float = Field(default=.06, ge=0, le=100)
     upstream_holding: float = Field(default=.02, ge=0, le=100)
+    relax_future: bool = False
 
     @model_validator(mode="after")
     def check_horizons(self):
@@ -45,8 +46,29 @@ class DynamicConfig(NetworkConfig):
         return self
 
 
+class StrategyStudyConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+    mode: Literal["strategy_study"] = "strategy_study"
+    n_skus: int = Field(default=30, ge=1, le=200)
+    weeks: int = Field(default=12, ge=1, le=12)
+    seed: int = Field(default=42, ge=0, le=2**32 - 1001)
+    capacities: list[Literal[80, 100, 120]] = Field(
+        default_factory=lambda: [80, 100, 120], min_length=1, max_length=3)
+    time_limit: float = Field(default=5.0, ge=.1, le=120.0)
+    mip_gap: float = Field(default=.05, ge=0, le=.25)
+    relax_future: bool = True
+
+    @model_validator(mode="after")
+    def check_study(self):
+        if len(set(self.capacities)) != len(self.capacities):
+            raise ValueError("Capacities must be unique")
+        if self.n_skus * self.weeks * len(self.capacities) > 7200:
+            raise ValueError("Strategy study exceeds the API model-size limit")
+        return self
+
+
 ScenarioConfig = Annotated[Union[IndependentConfig, NetworkConfig,
-                                 DynamicConfig],
+                                 DynamicConfig, StrategyStudyConfig],
                            Field(discriminator="mode")]
 
 

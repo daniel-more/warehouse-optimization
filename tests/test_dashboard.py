@@ -15,7 +15,12 @@ PASSWORD="test-dashboard-password"
 
 @pytest.fixture
 def api(tmp_path):
-    with TestClient(create_app(Settings(data_dir=tmp_path,reference_dir=ROOT/"results",api_key=KEY))) as c:
+    with TestClient(create_app(Settings(
+        data_dir=tmp_path,
+        reference_dir=ROOT/"results",
+        showcase_ids=("dynamic_demo","dynamic_small","strategy_study"),
+        api_key=KEY,
+    ))) as c:
         yield c
 
 def test_public_references_are_separate_from_live_jobs(api):
@@ -54,6 +59,10 @@ def test_dashboard_public_pages(app_http):
     at=AppTest.from_file(str(ROOT/"src/warehouse_dashboard/app.py"),default_timeout=25).run()
     assert not at.exception,at.exception
     assert len(at.metric)>=4
+    bench=next(s for s in at.sidebar.selectbox if s.label=="Benchmark")
+    bench.select_index(bench.options.index("Six-strategy matched benchmark")).run()
+    assert not at.exception,at.exception
+    assert len(at.tabs)==2
     for page in ["Network allocation","Inventory dynamics","Solver diagnostics","Scenario configuration","Experiment history"]:
         at.sidebar.radio[0].set_value(page).run()
         assert not at.exception,(page,at.exception)

@@ -70,11 +70,73 @@ def login():
             st.caption("Live optimization is disabled. Configure operator access on the server.")
 
 
+def _open_job_in_analytics(job_id, target_page="Overview"):
+    st.session_state["_pending_source"] = "Live completed job"
+    st.session_state["selected_live_job"] = job_id
+    st.session_state["_pending_nav"] = target_page
+    st.rerun()
+
+
+def _poll_live_job(job_id):
+    """Auto-refresh active job progress every 2s until it reaches a terminal state."""
+    @st.fragment(run_every="2s")
+    def _monitor():
+        try:
+            prog = client.progress(job_id)
+        except APIError as e:
+            st.error(str(e))
+            return
+        status = prog["status"]
+        if status not in ("queued", "running"):
+            st.rerun(scope="app")
+            return
+        c1, c2, c3 = st.columns([1.2, 1, 1])
+        c1.metric("Run status", status.capitalize())
+        c2.metric("Elapsed", seconds_fmt(prog.get("runtime_seconds")))
+        with c3:
+            st.write("")
+            if not prog.get("cancel_requested") and st.button("Cancel run", key=f"cancel_live_{job_id}"):
+                client.cancel(job_id)
+                st.rerun(scope="app")
+        if prog.get("log_tail"):
+            st.code("\n".join(prog["log_tail"]), language="text")
+        else:
+            st.info("Waiting for worker to start... (auto-refreshing every 2s)")
+
+    _monitor()
+
+
+def _render_active_submission(job_id):
+    """Monitor a freshly submitted job and display its results immediately on completion."""
+    try:
+        job = client.job(job_id)
+    except APIError:
+        st.session_state.pop("active_run_job", None)
+        return
+    st.divider()
+    st.markdown(f"### Live run: {job['name']} (`{job_id[:8]}`)")
+    if job["status"] in ("queued", "running"):
+        _poll_live_job(job_id)
+    elif job["status"] == "completed":
+        st.success(f"Completed in {seconds_fmt(job.get('runtime_seconds'))}.")
+        b1, b2, _ = st.columns([1.2, 1.2, 2])
+        if b1.button("Explore in Overview →", type="primary", key=f"open_ov_{job_id}"):
+            _open_job_in_analytics(job_id, "Overview")
+        if b2.button("Open Network & Capacity →", key=f"open_net_{job_id}"):
+            _open_job_in_analytics(job_id, "Network allocation")
+        ds = Dataset(client, "job", job_id, job["name"], job["config"], tuple(client.files(job_id)))
+        views.overview(ds)
+    elif job["status"] == "cancelled":
+        st.warning("Job was cancelled.")
+    else:
+        st.error(job.get("error") or "Job failed.")
+
+
 def scenario():
     st.subheader("Scenario configuration")
-    st.caption("Define a synthetic network and compare greedy, one-week, and multi-week planning policies.")
+    st.caption("Configure a dynamic replay or six-strategy benchmark and visualize results as soon as it finishes.")
     try:
-        presets = [s for s in client.scenarios() if s["config"]["mode"] == "dynamic"]
+        presets = [s for s in client.scenarios() if s["config"]["mode"] in ("strategy_study", "dynamic")]
     except APIError:
         presets = []
     if not presets:
@@ -82,62 +144,119 @@ def scenario():
         return
     preset = st.selectbox("Starting scenario", presets, format_func=lambda p: p["name"], key="scenario_preset")
     cfg = preset["config"]
+    mode = cfg["mode"]
     suffix = preset["id"]
+
     with st.form("scenario_" + suffix):
         name = st.text_input("Experiment name", value=preset["name"], max_chars=120)
-        a, b, c = st.columns(3)
-        n_skus = a.number_input("SKUs", min_value=1, max_value=100, value=cfg["n_skus"], step=1)
-        n_dcs = b.number_input("Distribution centers", min_value=1, max_value=4, value=cfg["n_dcs"], step=1)
-        n_regions = c.number_input("Demand regions", min_value=1, max_value=6, value=cfg["n_regions"], step=1)
-        a, b, c = st.columns(3)
-        weeks = a.number_input("Evaluation weeks", min_value=1, max_value=12, value=cfg["weeks"], step=1)
-        horizon = b.number_input("Rolling horizon (weeks)", min_value=1, max_value=8, value=max(cfg["horizons"]), step=1)
-        seed = c.number_input("Random seed", min_value=0, max_value=2**32 - 1001, value=cfg["seed"], step=1)
-        st.markdown("**Solver and cost assumptions**")
-        a, b, c = st.columns(3)
-        seconds = a.number_input("Seconds per solve", min_value=0.1, max_value=120.0, value=float(cfg["time_limit"]), step=1.0)
-        gap = b.number_input("Target MIP gap (%)", min_value=0.0, max_value=25.0, value=100 * cfg["mip_gap"], step=0.5)
-        exclusive = c.checkbox("Exclusive area per SKU/DC", value=cfg["exclusive"])
-        a, b = st.columns(2)
-        zone = a.number_input("DC holding ($/unit/week)", min_value=0.0, max_value=100.0, value=float(cfg["zone_holding"]), step=0.01)
-        upstream = b.number_input("Upstream holding ($/unit/week)", min_value=0.0, max_value=100.0, value=float(cfg["upstream_holding"]), step=0.01)
-        submitted = st.form_submit_button("Submit optimization" if operator else "Preview configuration", type="primary")
-    config = dict(
-        mode="dynamic",
-        n_skus=int(n_skus),
-        n_dcs=int(n_dcs),
-        n_regions=int(n_regions),
-        weeks=int(weeks),
-        seed=int(seed),
-        horizons=sorted(set([1, int(horizon)])),
-        time_limit=float(seconds),
-        mip_gap=float(gap) / 100,
-        exclusive=exclusive,
-        zone_holding=float(zone),
-        upstream_holding=float(upstream),
-    )
-    st.caption(
-        f"Up to {int(n_skus * n_dcs * n_regions * 2 * horizon):,} pre-pruning fulfillment variables per planning window. "
-        "One solver thread; actual runtime varies."
-    )
+        if mode == "strategy_study":
+            a, b, c = st.columns(3)
+            n_skus = a.number_input("SKUs", min_value=1, max_value=200, value=cfg["n_skus"], step=1)
+            weeks = b.number_input("Evaluation weeks", min_value=1, max_value=12, value=cfg["weeks"], step=1)
+            seed = c.number_input("Random seed", min_value=0, max_value=2**32 - 1001, value=cfg["seed"], step=1)
+            capacities = st.multiselect(
+                "Automation throughput levels (%)",
+                options=[80, 100, 120],
+                default=list(cfg.get("capacities", [80, 100, 120])),
+            )
+            st.markdown("**Solver assumptions**")
+            a, b, c = st.columns(3)
+            seconds = a.number_input("Seconds per solve", min_value=0.1, max_value=120.0, value=float(cfg["time_limit"]), step=1.0)
+            gap = b.number_input("Target MIP gap (%)", min_value=0.0, max_value=25.0, value=100 * cfg["mip_gap"], step=0.5)
+            relax_future = c.checkbox("LP future lookahead (t ≥ 1)", value=bool(cfg.get("relax_future", True)))
+            submitted = st.form_submit_button("Submit optimization" if operator else "Preview configuration", type="primary")
+            config = dict(
+                mode="strategy_study",
+                n_skus=int(n_skus),
+                weeks=int(weeks),
+                seed=int(seed),
+                capacities=sorted(int(x) for x in capacities),
+                time_limit=float(seconds),
+                mip_gap=float(gap) / 100,
+                relax_future=bool(relax_future),
+            )
+            invalid_msg = (
+                "Select at least one automation capacity level (80, 100, or 120)."
+                if not config["capacities"]
+                else (
+                    "Strategy study exceeds the API model-size limit (SKUs × weeks × capacities ≤ 7,200)."
+                    if config["n_skus"] * config["weeks"] * len(config["capacities"]) > 7200
+                    else None
+                )
+            )
+            size_caption = (
+                f"{len(config['capacities']) * 6} policy-capacity runs · 3 DCs · 5 regions · "
+                f"{'week-0 exact + LP lookahead' if relax_future else 'full multi-period MILP'}."
+            )
+        else:
+            a, b, c = st.columns(3)
+            n_skus = a.number_input("SKUs", min_value=1, max_value=100, value=cfg["n_skus"], step=1)
+            n_dcs = b.number_input("Distribution centers", min_value=1, max_value=4, value=cfg["n_dcs"], step=1)
+            n_regions = c.number_input("Demand regions", min_value=1, max_value=6, value=cfg["n_regions"], step=1)
+            a, b, c = st.columns(3)
+            weeks = a.number_input("Evaluation weeks", min_value=1, max_value=12, value=cfg["weeks"], step=1)
+            horizon = b.number_input("Rolling horizon (weeks)", min_value=1, max_value=8, value=max(cfg["horizons"]), step=1)
+            seed = c.number_input("Random seed", min_value=0, max_value=2**32 - 1001, value=cfg["seed"], step=1)
+            st.markdown("**Solver and cost assumptions**")
+            a, b, c = st.columns(3)
+            seconds = a.number_input("Seconds per solve", min_value=0.1, max_value=120.0, value=float(cfg["time_limit"]), step=1.0)
+            gap = b.number_input("Target MIP gap (%)", min_value=0.0, max_value=25.0, value=100 * cfg["mip_gap"], step=0.5)
+            exclusive = c.checkbox("Exclusive area per SKU/DC", value=cfg["exclusive"])
+            a, b, c = st.columns(3)
+            zone = a.number_input("DC holding ($/unit/week)", min_value=0.0, max_value=100.0, value=float(cfg["zone_holding"]), step=0.01)
+            upstream = b.number_input("Upstream holding ($/unit/week)", min_value=0.0, max_value=100.0, value=float(cfg["upstream_holding"]), step=0.01)
+            relax_future = c.checkbox("LP future lookahead (t ≥ 1)", value=bool(cfg.get("relax_future", False)))
+            submitted = st.form_submit_button("Submit optimization" if operator else "Preview configuration", type="primary")
+            config = dict(
+                mode="dynamic",
+                n_skus=int(n_skus),
+                n_dcs=int(n_dcs),
+                n_regions=int(n_regions),
+                weeks=int(weeks),
+                seed=int(seed),
+                horizons=sorted(set([1, int(horizon)])),
+                time_limit=float(seconds),
+                mip_gap=float(gap) / 100,
+                exclusive=exclusive,
+                zone_holding=float(zone),
+                upstream_holding=float(upstream),
+                relax_future=bool(relax_future),
+            )
+            invalid_msg = (
+                "Use a horizon no longer than the evaluation period and reduce the model size."
+                if horizon > weeks or n_skus * n_dcs * n_regions * horizon > 12000
+                else None
+            )
+            size_caption = (
+                f"Up to {int(n_skus * n_dcs * n_regions * 2 * horizon):,} pre-pruning fulfillment variables per planning window. "
+                "One solver thread; actual runtime varies."
+            )
+
+    st.caption(size_caption)
     if client.public:
         st.info("Public demonstration: preview and download scenario configuration. Live optimization is not available here.")
     elif not operator:
         st.info("Read-only demonstration: configure or copy a scenario, but only an authenticated operator can submit it.")
+
     if submitted:
-        if horizon > weeks or n_skus * n_dcs * n_regions * horizon > 12000:
-            st.error("Use a horizon no longer than the evaluation period and reduce the model size.")
+        if invalid_msg:
+            st.error(invalid_msg)
         elif not name.strip():
             st.error("Provide an experiment name.")
         elif operator:
             try:
                 job = client.submit(name, config)
                 st.session_state["last_job"] = job["id"]
-                st.success(f"Job queued: {job['id'][:8]}. Open Experiment history to monitor it.")
+                st.session_state["active_run_job"] = job["id"]
+                st.success(f"Job queued: {job['id'][:8]}. Tracking progress below...")
             except APIError as e:
                 st.error(str(e))
         else:
             st.success("Configuration preview ready. No optimization submitted.")
+
+    if operator and st.session_state.get("active_run_job"):
+        _render_active_submission(st.session_state["active_run_job"])
+
     with st.expander("Scenario JSON", expanded=False):
         st.json(config)
         st.download_button("Download configuration", json.dumps(config, indent=2), "scenario.json", "application/json")
@@ -148,8 +267,7 @@ def history():
     if not operator:
         st.info("Live experiments are visible to authorized operators only. Explore the public benchmarks in the analytical pages.")
         return
-    st.caption("Queued and running jobs can be cancelled. Results appear only after successful publication.")
-    # Explicit refresh avoids background polling by anonymous visitors.
+    st.caption("Queued and running jobs can be cancelled. Results appear immediately after completion.")
     st.button("Refresh jobs", key="refresh_jobs")
     jobs = client.jobs()
     if not jobs:
@@ -188,6 +306,8 @@ def history():
             client.cancel(job_id)
             st.rerun()
     if job["status"] == "completed":
+        if st.button("Open in analytical views →", type="primary", key=f"hist_open_{job_id}"):
+            _open_job_in_analytics(job_id, "Overview")
         ds = Dataset(client, "job", job_id, job["name"], job["config"], tuple(client.files(job_id)))
         views.overview(ds)
     with st.expander("Job events"):
@@ -224,7 +344,13 @@ with st.sidebar:
         pages.append("Guest experiments")
     if not client.public:
         pages.append("Experiment history")
-    page = st.radio("Navigate", pages, label_visibility="collapsed")
+    if "_pending_nav" in st.session_state:
+        st.session_state["nav_page"] = st.session_state.pop("_pending_nav")
+    if "_pending_source" in st.session_state:
+        st.session_state["source"] = st.session_state.pop("_pending_source")
+    if st.session_state.get("nav_page") not in pages:
+        st.session_state["nav_page"] = pages[0]
+    page = st.radio("Navigate", pages, key="nav_page", label_visibility="collapsed")
     st.divider()
 login()
 
@@ -242,11 +368,10 @@ try:
         refs = client.references()
         with st.sidebar:
             st.markdown("**Experiment data**")
-            kind = st.radio(
-                "Data source",
-                ["Reference benchmark", "Live completed job"] if operator else ["Reference benchmark"],
-                key="source",
-            )
+            sources = ["Reference benchmark", "Live completed job"] if operator else ["Reference benchmark"]
+            if st.session_state.get("source") not in sources:
+                st.session_state["source"] = sources[0]
+            kind = st.radio("Data source", sources, key="source")
             if kind == "Reference benchmark":
                 if not refs:
                     st.error("Reference data unavailable.")
@@ -258,8 +383,15 @@ try:
                 if not completed:
                     st.info("No completed jobs. Submit a scenario first.")
                     st.stop()
-                chosen = st.selectbox("Experiment", completed, format_func=lambda j: f"{j['name']} · {j['id'][:8]}")
-                ds = Dataset(client, "job", chosen["id"], chosen["name"], chosen["config"], tuple(client.files(chosen["id"])))
+                pref_id = st.session_state.get("selected_live_job") or st.session_state.get("last_job")
+                default_idx = next((idx for idx, j in enumerate(completed) if j["id"] == pref_id), 0)
+                chosen = st.selectbox(
+                    "Experiment",
+                    completed,
+                    index=default_idx,
+                    format_func=lambda j: f"{j['name']} · {j['id'][:8]}",
+                )
+                ds = Dataset(client, "job", chosen["id"], chosen["name"], chosen["config"], tuple(chosen["files"]))
             if st.button("Refresh data", width="stretch", key="refresh_data"):
                 st.rerun()
 

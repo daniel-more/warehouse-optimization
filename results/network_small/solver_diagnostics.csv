@@ -1,3 +1,0 @@
-method,termination,source,objective,incumbent_objective,best_bound,relative_gap,build_and_fallback_seconds,solve_seconds,variables,constraints,placement_arcs,fulfillment_arcs,error,fallback_policy
-sequential,optimal,milp,4510.758,4510.758,4510.758,0.0,0.04886847099999159,0.07413495699995565,109,142,24,37,,sequential_greedy
-joint,optimal,milp,2645.328577092511,2645.328577092511,2645.328577092511,0.0,0.025879905000010694,0.6019705060000433,154,134,26,78,,joint_greedy

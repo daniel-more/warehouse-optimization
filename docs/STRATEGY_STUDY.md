@@ -51,15 +51,17 @@ unrestricted cost-ranked heuristic as a feasible fallback.
 
 ## Experiment
 
-Default: 30 SKUs, 3 DCs, 5 regions, 12 weeks, seed 42, exclusivity enabled,
-target relative MIP gap 5% (`--mip-gap 0.05`), and 2-second default per-week
-solver time limit (`--time-limit 2`).
+Default CLI parameters: 30 SKUs, 3 DCs, 5 regions, 12 weeks, seed 42, exclusivity
+enabled, target relative MIP gap 5% (`--mip-gap 0.05`), and 2-second default
+per-week solver time limit (`--time-limit 2`).
 Three matched datasets differ *only* in automated pick minutes at 80, 100,
 and 120% of the base value; no changes to storage, demand, initial inventory,
-costs, or receipts. Both lookaheads share a one-second MILP time limit in the
-bundled reference study; dispatch shares the same configured limit. Different
-horizons can have different achieved gaps and heuristic fallbacks, so results
-do not establish that one planning policy is inherently superior.
+costs, or receipts. The bundled reference showcase (`results/strategy_study/`)
+is generated with `--time-limit 30 --mip-gap 0.03 --relax-future` so all four
+MILP policies (`S03`–`S06`) finish within tolerance across all three capacity
+levels; dispatch shares the same configured limit. Different horizons and
+budgets can still produce different achieved gaps and heuristic fallbacks, so
+results do not establish that one planning policy is inherently superior.
 
 ```bash
 # Default 30-SKU, 12-week, 3-capacity study (parallel across CPU cores)
@@ -129,39 +131,40 @@ drawing conclusions. No causal or real-company claims are made.
 
 ## Bundled reference results (100% auto throughput)
 
-| Policy | Modeled objective | Direct cost | Fill rate | Mean reported planning gap |
-|---|---:|---:|---:|---:|
-| S01 Manual | $169,196 | $31,833 | 57.21% | — |
-| S02 Greedy | $70,376 | $43,327 | 91.98% | — |
-| S03 Myopic area | $64,165 | $44,219 | 94.14% | 4.62% |
-| S04 Myopic network | $57,221 | $41,255 | 95.55% | 3.14% |
-| S05 Rolling area | $70,251 | $43,056 | 92.07% | 18.34% |
-| S06 Rolling network | $68,966 | $41,301 | 92.03% | 24.74% |
+Generated with `--capacity 80 100 120 --time-limit 30 --mip-gap 0.03 --relax-future` (`results/strategy_study/`, seed 42, 26,406 realized demand units):
 
-The one-week network policy has the lowest observed modeled objective,
-18.7% below greedy, with 3.57 percentage points better fill rate. The
-direct modeled cost is 4.8% lower. The four-week network model has a much
-larger mean reported planning gap under the same one-second time budget;
-this warrants a solver-budget sensitivity study before claiming a
-structural disadvantage of longer horizons. The greedy policy has the
-same result at 100% and 120%, suggesting no additional benefit from
-extra throughput for that rule on this sample. The one-week network
-objective rises slightly at 120% despite relaxed capacities: this is
-realized replay performance under time-limited planning, not proof that
-additional capacity makes the optimal mathematical objective worse.
-All 18 results use 26,406 realized demand units each; all 216 actual
-dispatch solves returned a solver solution.
+| Policy | Modeled objective | Direct cost | Shortage penalty | Fill rate | Auto util. | Mean reported planning gap |
+|---|---:|---:|---:|---:|---:|---:|
+| S01 Manual | $169,196 | $31,833 | $137,363 | 57.21% | 1.9% | — |
+| S02 Greedy | $70,376 | $43,327 | $27,049 | 91.98% | 69.3% | — |
+| S03 Myopic area | $62,193 | $44,858 | $17,336 | 94.85% | 82.5% | 1.04% |
+| S04 Myopic network | $56,516 | $41,353 | $15,163 | 95.73% | 87.8% | 2.25% |
+| S05 Rolling area | $62,467 | $44,718 | $17,749 | 94.73% | 84.2% | 0.77% |
+| S06 Rolling network | $58,064 | $41,119 | $16,945 | 95.23% | 86.9% | 1.79% |
+
+Key operational drivers on this synthetic benchmark:
+
+- **Unlocking automation (`S01 → S02`):** Enabling greedy automated placements lifts automated picking utilization from 1.9% to 69.3%, cuts unmet demand from 11,300 to 2,119 units, and lowers the modeled objective by 58.4%.
+- **Area MILP under fixed DC quotas (`S02 → S03`):** Optimizing picking-area assignments within the rule-based DC ceilings lifts fill rate by +2.87 percentage points and cuts total objective by 11.6%, though direct cost rises modestly ($44,858 vs $43,327) because fixed DC ceilings keep outbound shipping elevated ($11,817) while serving 758 additional units.
+- **Joint DC + area optimization (`S03 → S04`):** Removing the DC rule ceilings lets the network MILP place stock closer to regional demand, cutting outbound transport by $2,750 ($9,067 vs $11,817) and lowering direct operating cost to $41,353 ($1.64/unit vs $1.78/unit for `S02 Greedy`). Relative to `S02 Greedy`, `S04` reduces total objective by 19.7%, lowers direct cost by 4.6%, and raises fill rate by +3.76 percentage points.
+- **Multi-week lookahead (`S04 vs S06`, `S03 vs S05`):** With `--relax-future` and a 30-second budget, all 144 MILP planning solves across `S03`–`S06` at 80%/100%/120% capacity converge within the 3% gap tolerance (0 time-limit hits, 0 heuristic fallbacks) and all 216 actual dispatch LPs solve cleanly. `S06` achieves the lowest direct cost ($41,119 at 100%), yet under saturated pre-pick storage and deterministic forecast errors, pre-positioning for future forecast peaks leaves slightly more realized unmet demand (1,259 vs 1,127 units), putting `S04` ahead on realized objective at 100% ($56,516 vs $58,064). At 80% and 120% capacity, `S04` and `S06` converge closely ($57,160 vs $57,528 at 80%; $56,788 vs $56,866 at 120%).
+- **Throughput sensitivity (`80% → 120%`):** `S02 Greedy` produces identical totals at 100% and 120% ($70,376) because pre-pick storage rather than automated picking minutes becomes binding. `S04`'s realized objective nudges slightly higher at 120% ($56,788 vs $56,516 at 100%), which reflects closed-loop replay dynamics under forecast error and MIP tolerance rather than a worse single-period optimum.
 
 ## Guest execution and deployment
 
 The existing public URL remains readable without authentication. Guest
 experiments are a separate page with an optional password, not access to
 the private operator portal. Set a distinct 16+ character
-`WAREHOUSE_GUEST_PASSWORD` in the VM's existing .env; blank disables guest
-execution. Keep .env private. Use a strong random password and communicate
+`WAREHOUSE_GUEST_PASSWORD` in the VM's existing `.env`; blank disables guest
+execution. Keep `.env` private. Use a strong random password and communicate
 it privately. Guest API has no host port, no private data mounts, no private
 credentials. It runs only fixed six-policy small experiments; capacity
-must be 80/100/120. A server-side token is scoped to one session's latest
+must be 80/100/120. Completed guest runs return the full multi-table payload
+(`comparison`, `weekly`, `inventory`, `flows`, `utilization`, `shortages`,
+`solver_diagnostics`) in memory; the UI auto-polls every 2 seconds while
+running and immediately renders 4 analytical tabs (**Overview**, **Network &
+capacity**, **Inventory & demand**, **Solver diagnostics**) without persisting
+files to disk. A server-side token is scoped to one session's latest
 job, expires after two hours, and is revoked at logout. There is one running
 guest job globally, 30 seconds between starts per session, ten starts per
 hour globally, five failed login attempts per minute, and a 150-second
@@ -173,12 +176,19 @@ an invited demo. This is a bounded shared-password portfolio demo, not a
 multi-tenant production identity system. Nginx remains the only internet
 listener for the application; existing HTTPS setup is unchanged.
 
-### Upgrade V0.6 (Mac then Oracle VM)
+### Upgrade and VM showcase management (Mac then Oracle VM)
 
-Merge the release into your existing repo; preserve .env and private volume.
-Ensure all three reference directories contain **only bundled synthetic** files.
-The build now fails if benchmark files are missing, and the reference API
-health endpoint rejects missing benchmark data.
+Merge the release into your existing repo; preserve `.env` and the private
+`warehouse-data` volume. Ensure the curated showcase directories under `results/`
+contain **only synthetic** files. Reference benchmarks are mounted read-only
+from the host (`./results:/app/reference:ro`) rather than baked into images:
+- The private local API defaults to `WAREHOUSE_SHOWCASE_IDS=*` (auto-discovers
+  every valid run folder in `results/`).
+- The public API defaults to
+  `WAREHOUSE_PUBLIC_SHOWCASE_IDS=dynamic_demo,dynamic_small,strategy_study` (or
+  reads an optional `results/showcase.json` manifest) and its `/health` endpoint
+  returns HTTP 503 if any configured showcase directory or required CSV is
+  missing or unreadable.
 
 ```bash
 git add -f results/dynamic_demo/ results/dynamic_small/ results/strategy_study/
@@ -186,11 +196,13 @@ git diff --cached --stat
 # Review, commit and push the code/config/docs with synthetic outputs.
 ```
 
-On the VM pull the commit, edit .env, then build only the three distinct images
-sequentially. Use sudo if required by your Docker installation.
+On the VM, pull the commit, verify host directory permissions so container UID
+`10001` can read mounted benchmarks, edit `.env` if needed, then build only the
+three distinct images sequentially. Use `sudo` if required by your Docker setup.
 
 ```bash
 git pull --ff-only
+chmod -R a+rX results/
 sudo docker compose -f docker-compose.yml -f docker-compose.public.yml build api
 sudo docker compose -f docker-compose.yml -f docker-compose.public.yml build dashboard
 sudo docker compose -f docker-compose.yml -f docker-compose.public.yml build public-api
@@ -198,16 +210,21 @@ sudo docker compose -f docker-compose.yml -f docker-compose.public.yml up -d --n
 sudo docker compose -f docker-compose.yml -f docker-compose.public.yml ps
 ```
 
-Mac: omit sudo. Do not remove volumes or run an upgrade during active jobs.
+When you later refresh or add showcase datasets in `results/` without changing
+application code, a `git pull --ff-only` and `chmod -R a+rX results/` updates
+both APIs immediately without rebuilding any Docker image (click **Refresh data**
+in the dashboard).
+
+Mac: omit `sudo`. Do not remove volumes or run an upgrade during active jobs.
 The private operator and guest services reuse the built optimizer image; the
 public dashboard reuses the built dashboard image. No new ports or Nginx
 changes are required. Verify all six services healthy, public reference
-catalog includes strategy_study, Guest experiments requires a password,
+catalog includes `strategy_study`, `Guest experiments` requires a password,
 unauthenticated visitors cannot execute, guest cannot access private jobs,
 and guest results are available only within its session. Test a small
 experiment on both Mac and VM; confirm elapsed runtime. Run
 `bash scripts/check_public.sh YOUR_DOMAIN` from an external machine.
-Rotate or disable guest access by editing .env and recreating guest-api:
+Rotate or disable guest access by editing `.env` and recreating `guest-api`:
 ```bash
 sudo docker compose -f docker-compose.yml -f docker-compose.public.yml up -d --no-build --force-recreate guest-api
 ```

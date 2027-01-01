@@ -15,7 +15,7 @@ flowchart LR
   Browser -->|HTTPS 443| Nginx
   Nginx -->|127.0.0.1:8502| PublicDashboard[Public Streamlit]
   PublicDashboard -->|Public-only bridge| Catalog[Reference-only FastAPI]
-  Catalog --> Files[Bundled synthetic files]
+  Catalog --> Files[Read-only host showcase mount]
   Operator -->|SSH tunnel| PrivateDashboard[Private Streamlit :8501]
   PrivateDashboard -->|Private default network| API[Private FastAPI :8000]
   API --> DB[(Existing SQLite and result volume)]
@@ -23,13 +23,18 @@ flowchart LR
   Worker --> Solver[Pyomo / HiGHS]
 ```
 
-The two public containers have their own Docker bridge, no live-job storage
-mounts, and no API credentials. The reference image contains only the catalog
-modules, their dependencies and the two existing synthetic reference directories;
-it does not contain the optimizer, worker, or job API. Only the public dashboard
-has a host-published port, bound to loopback. The private API key remains
-essential; Docker network separation is not equivalent to a cloud security
-boundary or a sandbox against host compromise.
+The public containers have their own Docker bridge, no live-job storage mounts
+(`warehouse-data` is never attached), and no private API credentials. The
+reference image (`Dockerfile.public`) contains only the catalog modules and
+their lightweight dependencies—no optimizer, worker, or job API. Curated
+synthetic benchmark folders are mounted read-only from the host
+(`${WAREHOUSE_PUBLIC_REFERENCE_DIR:-./results}:/app/reference:ro`) and filtered
+by `WAREHOUSE_PUBLIC_SHOWCASE_IDS` (default `dynamic_demo,dynamic_small,strategy_study`)
+or an optional `showcase.json` file, so updating showcase benchmarks never
+requires rebuilding container images. Only the public dashboard has a
+host-published port, bound to loopback. The private API key remains essential;
+Docker network separation is not equivalent to a cloud security boundary or a
+sandbox against host compromise.
 
 | Service | Host endpoint | Access |
 |---|---|---|
@@ -55,16 +60,21 @@ Do not copy a new `.env.example` over your existing `.env`.
 ```bash
 # On the VM, in the existing repository root, after reviewing git status
 git pull --ff-only
+chmod -R a+rX results/
 docker compose -f docker-compose.yml -f docker-compose.public.yml config --quiet
 docker compose -f docker-compose.yml -f docker-compose.public.yml up -d --build
 docker compose -f docker-compose.yml -f docker-compose.public.yml ps
 ```
 
-Keep the same Compose project name `warehouse-optimizer` and named volume
+Ensure host showcase directories are readable by container UID `10001`
+(`chmod -R a+rX results/`). Subsequent showcase-only updates to `results/` take
+effect immediately on `git pull` without rebuilding images (click **Refresh
+data** in the dashboard). Keep the same Compose project name `warehouse-optimizer` and named volume
 `warehouse-data`. Never use `down -v` during this upgrade. Do not use
 `--remove-orphans` with the private-only Compose command. Avoid upgrading during
 an active optimization job. Continue using the combined command for the
-five-service deployment.
+six-service deployment (`api`, `worker`, `dashboard`, `public-api`,
+`public-dashboard`, `guest-api`).
 
 Create or update `.env` locally if private operation is not already enabled:
 set WAREHOUSE_API_KEY to a high-entropy secret and
@@ -196,10 +206,12 @@ bash scripts/check_public.sh optimizer.example.com
 ```
 This uses normal certificate verification and checks the HTTP redirect,
 health, GET and POST denial of job paths, and absence of Swagger.
-In an incognito browser, verify all five demo pages, charts, filters,
-download and preview configuration. There should be no live-submit,
-operator-sign-in or experiment-history option. A WebSocket connection
-should upgrade (101 in the browser developer tools).
+In an incognito browser, verify all five public demo pages (`Overview`,
+`Network allocation`, `Inventory dynamics`, `Solver diagnostics`, `Scenario
+configuration`), charts, filters, download and preview configuration (plus
+`Guest experiments` if `WAREHOUSE_GUEST_PASSWORD` is configured). There should
+be no live-submit, operator-sign-in or experiment-history option. A WebSocket
+connection should upgrade (101 in the browser developer tools).
 From a machine outside the VM, confirm 8000/8501/8502 cannot connect;
 for example use `nc -vz -w 3 VM_PUBLIC_IP 8000` and repeat for 8501/8502.
 
@@ -221,7 +233,7 @@ sudo tail -n 50 /var/log/nginx/warehouse-error.log
 ```
 Monitor disk, solver time and gaps, restarts, latency, certificate renewal,
 and access-log growth. Keep base system and dependencies patched. Do not
-upload private inputs to the bundled reference result directories.
+place private inputs in the mounted showcase directories (`WAREHOUSE_PUBLIC_REFERENCE_DIR`).
 Review demo artifacts before sharing; all supplied files are synthetic.
 
 Stop public services without removing private services or the shared data:

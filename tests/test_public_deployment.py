@@ -12,12 +12,12 @@ ROOT=Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def public_api():
-    with TestClient(create_public_app(ROOT/"results")) as api:
+    with TestClient(create_public_app(ROOT/"results",showcase_ids=("dynamic_demo","dynamic_small","strategy_study"))) as api:
         yield api
 
 def test_public_catalog_has_no_live_job_routes(public_api):
     assert public_api.get("/health").json()["mode"]=="public-reference"
-    assert len(public_api.get("/api/v1/scenarios").json())==4
+    assert len(public_api.get("/api/v1/scenarios").json())==6
     assert {r["id"] for r in public_api.get("/api/v1/references").json()}=={"dynamic_demo","dynamic_small","strategy_study"}
     assert "objective" in public_api.get("/api/v1/references/dynamic_small/files/comparison.csv").text
     for path in ["/docs","/openapi.json","/api/v1/jobs","/api/v1/jobs/123",
@@ -58,6 +58,10 @@ def test_public_dashboard_has_no_operator_workflow(monkeypatch,public_api):
     assert not at.exception,at.exception
     assert "Experiment history" not in at.sidebar.radio[0].options
     assert not any(t.label=="Dashboard password" for t in at.text_input)
+    bench=next(s for s in at.sidebar.selectbox if s.label=="Benchmark")
+    bench.select_index(bench.options.index("Six-strategy matched benchmark")).run()
+    assert not at.exception,at.exception
+    assert len(at.tabs)==2
     for page in ["Overview","Network allocation","Inventory dynamics","Solver diagnostics","Scenario configuration"]:
         at.sidebar.radio[0].set_value(page).run()
         assert not at.exception,(page,at.exception)
@@ -80,7 +84,8 @@ def test_compose_deployment_boundary():
     assert set(g["environment"])=={"WAREHOUSE_GUEST_PASSWORD"}
     assert "WAREHOUSE_GUEST_PASSWORD" not in d["environment"]
     assert all("public-demo" not in s.get("networks",[]) for s in base["services"].values())
-    assert not a.get("ports") and not a.get("volumes") and not d.get("volumes")
+    assert not a.get("ports") and not d.get("volumes")
+    assert all(v.endswith(":ro") and "warehouse-data" not in v for v in a.get("volumes",[]))
     assert a["read_only"] is True
     assert d["ports"]==["127.0.0.1:${WAREHOUSE_PUBLIC_DASHBOARD_PORT:-8502}:8501"]
     assert d["environment"]["WAREHOUSE_DASHBOARD_MODE"]=="public"
